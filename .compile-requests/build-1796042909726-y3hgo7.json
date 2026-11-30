@@ -1,0 +1,1 @@
+{"code":"// Программа 1. Светодиод горит\nconst int PIN_LED = 2; // наш светодиод на контакте D2\nЛР №1 «Управляем светом» · методичка ученика\n4\nvoid setup() {\npinMode(PIN_LED, OUTPUT); // контакт D2 работает как выход\n}\nvoid loop() {\ndigitalWrite(PIN_LED, HIGH); // подать плюс на контакт D2\n}","files":[],"features":{"smartWifi":false}}
