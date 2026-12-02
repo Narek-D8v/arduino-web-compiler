@@ -1,1 +1,0 @@
-{"code":"const int micPin = 34;\n\nvoid setup() {\n  Serial.begin(115200);\n  analogReadResolution(12);\n}\n\nvoid loop() {\n  int rawValue = analogRead(micPin);\n  Serial.println(rawValue);\n  delay(15);\n}","files":[],"features":{"smartWifi":false}}
