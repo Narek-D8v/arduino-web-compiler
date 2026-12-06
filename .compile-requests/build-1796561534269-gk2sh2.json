@@ -1,0 +1,1 @@
+{"code":"void setup() {\n  pinMode(11, OUTPUT); // объявляем пин 13 как выход\n}\n\nvoid loop() {\n  digitalWrite(11, HIGH); // включаем светодиод\n  delay(1000); // ждём 1 секунду\n  digitalWrite(11, LOW); // выключаем светодиод\n  delay(1000); // ждём 1 секунду\n}\n","files":[],"features":{"smartWifi":false}}
