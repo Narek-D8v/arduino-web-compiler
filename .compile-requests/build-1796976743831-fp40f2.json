@@ -1,0 +1,1 @@
+{"code":"// Arduino Sketch\nvoid setup() {\n  servo.attach(10);\n}\nvoid loop() {\n  servo.write(0);\n  delay(2000);\n  servo.write(180);\n  delay(2000);\n}\n","files":[],"features":{"smartWifi":false}}
