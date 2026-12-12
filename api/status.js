@@ -59,7 +59,10 @@ module.exports = async (req, res) => {
             return res.status(runsResponse.status).json({
                 success: false,
                 error: `GitHub runs API error: ${runsResponse.status}`,
-                details
+                details,
+                hint: runsResponse.status === 404
+                    ? 'Workflow/run not found or token has no Actions access. For fine-grained tokens grant Actions: Read (and repo access). For classic tokens grant repo.'
+                    : undefined
             });
         }
 

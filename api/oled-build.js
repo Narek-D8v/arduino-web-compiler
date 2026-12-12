@@ -105,6 +105,7 @@ module.exports = async (req, res) => {
         }
 
         const repo = `${REPO_OWNER}/${REPO_NAME}`;
+        const base = `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/oled`;
         return res.status(200).json({
             success: true,
             request_id: requestId,
@@ -112,9 +113,9 @@ module.exports = async (req, res) => {
             board,
             display,
             display_label: displayInfo.label,
-            manifest_url: `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/manifest.json`,
-            meta_url: `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/meta.json`,
-            firmware_url: `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/firmware.bin`
+            manifest_url: `${base}/manifest.json`,
+            meta_url: `${base}/meta.json`,
+            firmware_url: `${base}/firmware.bin`
         });
     } catch (error) {
         console.error('OLED build error:', error);
