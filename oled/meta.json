@@ -1,0 +1,8 @@
+{
+  "request_id": "oled-1797090031241-ou6avh",
+  "device_id": "oledvso5938f",
+  "board": "esp32",
+  "display": "ssd1306-128x64",
+  "merged": true,
+  "time": "2026-12-12T15:43:01.049641Z"
+}
