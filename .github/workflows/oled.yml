@@ -106,13 +106,14 @@ jobs:
 
           REPO="${{ github.repository }}"
           BASE="https://raw.githubusercontent.com/$REPO/oled-builds"
+          ASSET_BASE="$BASE/oled"
 
           MERGED=$(find out -name "*.merged.bin" | head -1)
           if [ -n "$MERGED" ]; then
             echo "Using merged image: $MERGED"
             cp "$MERGED" oled/firmware.bin
             OLED_MERGED=1
-            PARTS="[{\"path\":\"$BASE/firmware.bin\",\"offset\":0}]"
+            PARTS="[{\"path\":\"$ASSET_BASE/firmware.bin\",\"offset\":0}]"
           else
             echo "No merged image, publishing separate parts"
             APP=$(find out -name '*.ino.bin' | head -1)
@@ -129,7 +130,7 @@ jobs:
             cp "$PART" oled/partitions.bin
             cp "$BOOT_APP" oled/boot_app0.bin
             OLED_MERGED=0
-            PARTS="[{\"path\":\"$BASE/bootloader.bin\",\"offset\":$BOOT_OFFSET},{\"path\":\"$BASE/partitions.bin\",\"offset\":32768},{\"path\":\"$BASE/boot_app0.bin\",\"offset\":57344},{\"path\":\"$BASE/app.bin\",\"offset\":65536}]"
+            PARTS="[{\"path\":\"$ASSET_BASE/bootloader.bin\",\"offset\":$BOOT_OFFSET},{\"path\":\"$ASSET_BASE/partitions.bin\",\"offset\":32768},{\"path\":\"$ASSET_BASE/boot_app0.bin\",\"offset\":57344},{\"path\":\"$ASSET_BASE/app.bin\",\"offset\":65536}]"
           fi
           export OLED_MERGED
 
