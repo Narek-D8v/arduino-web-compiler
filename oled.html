@@ -36,6 +36,7 @@ input[type=checkbox]{width:auto;accent-color:var(--green)}
 .btn.green{background:var(--green);border-color:var(--green);color:#04120a}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.sm{padding:5px 9px;font-size:11px}
+.row .btn{min-width:0;white-space:nowrap}
 #device-id{width:100px}
 .status{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;min-width:96px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
@@ -172,6 +173,14 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 .w-item .lk.on{opacity:1}
 .w-item.hid .nm{opacity:.4;text-decoration:line-through}
 
+/* costumes */
+.costume-list{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow:auto}
+.costume-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);cursor:pointer}
+.costume-item:hover{border-color:#3a465f}
+.costume-item.active{border-color:var(--green);box-shadow:0 0 0 1px rgba(0,230,118,.2) inset}
+.costume-item .cname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.costume-item .cidx{font:10px var(--mono);color:var(--muted)}
+
 /* ── Blocks dock ── */
 #gridov,#sel{z-index:2}
 #screen{image-rendering:pixelated}
@@ -206,6 +215,10 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 .pi::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
 .pi:hover{filter:brightness(1.1)}
 .pi:active{cursor:grabbing}
+.var-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 6px}
+.var-chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#ff8c1a;color:#fff;font-size:11px;font-weight:700;cursor:grab;user-select:none;box-shadow:inset 0 -2px 0 rgba(0,0,0,.14)}
+.var-chip:active{cursor:grabbing}
+
 .hat{--c:#3fa045;position:relative;width:fit-content;min-width:220px;margin-bottom:7px;padding:12px 14px 9px;background:var(--c);border-radius:22px 22px 7px 7px;color:#fff;font-weight:700;font-size:12px;
   box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
 .hat::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
@@ -277,6 +290,18 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 <div id="workspace">
   <div class="rz" id="rz1" title="Drag to resize"></div><div class="rz" id="rz2" title="Drag to resize"></div>
   <aside id="left">
+    <div class="panel-title">Costumes</div>
+    <div id="costume-list" class="costume-list"></div>
+    <div class="row">
+      <button class="btn sm" id="costume-add">+ New</button>
+      <button class="btn sm" id="costume-dup">Copy</button>
+    </div>
+    <div class="row">
+      <button class="btn sm" id="costume-rename">Rename</button>
+      <button class="btn sm" id="costume-del">Delete</button>
+    </div>
+    <p class="hint">Click a costume to edit it. Switch costumes in animation using Blocks ("switch costume").</p>
+
     <div class="panel-title">Widgets</div>
     <div id="widget-list"></div>
     <div class="add-grid">
@@ -447,7 +472,7 @@ const log = (message) => {
 };
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = { white: [235, 242, 255], blue: [90, 200, 255], amber: [255, 176, 0], green: [90, 255, 140] };
-Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {} });
+Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {}, bitmap: null, animTimer: 0, costumes: [], costumeIndex: 0 });
 const off = document.createElement('canvas');
 off.getContext('2d', { willReadFrequently: true });
 const stage = $('stage'), selBox = $('sel');
@@ -471,8 +496,8 @@ function newDeviceId() {
 /* ── Default scene ──────────────────────────────────────────────────────── */
 function defaultScene(w, h) {
   return [
-    { id: uid('t'), type: 'text', x: 4, y: 4, w: w - 8, h: 12, label: 'OLED Studio', size: 2, visible: true },
-    { id: uid('t'), type: 'text', x: 4, y: 20, w: w - 8, h: 12, label: 'Ready', size: 1, visible: true },
+    { id: uid('t'), type: 'text', x: 2, y: 2, w: w - 4, h: 18, label: 'OLED Studio', size: 2, visible: true, bg: false, scroll: false, scrollSpeed: 30 },
+    { id: uid('t'), type: 'text', x: 2, y: 22, w: w - 4, h: 12, label: 'Ready', size: 1, visible: true, bg: false, scroll: false, scrollSpeed: 30 },
     { id: uid('b'), type: 'button', x: 6, y: h - 21, w: 62, h: 15, label: 'Start', value: 0, visible: true },
     { id: uid('s'), type: 'slider', x: 74, y: h - 19, w: 44, h: 10, label: '', value: 40, visible: true },
     { id: uid('l'), type: 'indicator', x: w - 16, y: h - 14, w: 10, h: 10, label: '', value: 1, visible: true }
@@ -501,6 +526,10 @@ function fontFor(size) {
   return size >= 2 ? "700 13px 'OLEDFont', 'Arial', sans-serif" : "400 10px 'OLEDFont', 'Arial', sans-serif";
 }
 
+function textFont(size) {
+  return size >= 2 ? "700 16px 'OLEDFont', 'Arial', sans-serif" : "400 10px 'OLEDFont', 'Arial', sans-serif";
+}
+
 function drawWidgetRaw(ctx, widget) {
   if (!widget.visible) return;
   const x = widget.x, y = widget.y;
@@ -510,13 +539,30 @@ function drawWidgetRaw(ctx, widget) {
   ctx.fillStyle = '#fff';
 
   if (widget.type === 'text') {
-    ctx.font = fontFor(widget.size || 1);
+    const label = String(widget.label || '');
+    const size = widget.size >= 2 ? 2 : 1;
+    ctx.font = textFont(size);
     ctx.textBaseline = 'top';
+    const padX = 1;
+    const padY = size >= 2 ? 0 : 1;
     if (widget.invert) {
       ctx.fillRect(x, y, w, h);
       ctx.fillStyle = '#000';
+    } else {
+      // subtle clear behind text to avoid merging with underlying pixels
+      if (widget.bg) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; }
     }
-    ctx.fillText(widget.label || '', x + 1, y + (widget.size >= 2 ? 1 : 1));
+    if (widget.scroll && label) {
+      const full = label + '   ';
+      const textW = Math.max(1, Math.ceil(ctx.measureText(full).width));
+      const speed = Math.max(5, Number(widget.scrollSpeed) || 30); // px per second
+      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const offset = ((t * speed / 1000) % textW);
+      ctx.fillText(label, x + padX - offset, y + padY);
+      ctx.fillText(label, x + padX - offset + textW, y + padY);
+    } else {
+      ctx.fillText(label, x + padX, y + padY);
+    }
     return;
   }
   if (widget.type === 'box') {
@@ -711,6 +757,7 @@ function markChanged() {
   draw();
   scheduleSend();
   autosave();
+  syncAnim();
   clearTimeout(histTimer);
   histTimer = setTimeout(snapshot, 350);
 }
@@ -739,20 +786,30 @@ function publishCommand(command) {
 function sendFrame(force) {
   state.sendTimer = 0;
   if (!state.live && !force) return;
+  const now = Date.now();
+  const fps = Math.max(1, Number(state.animFps || state.fps) || 8);
+  const minInterval = Math.max(80, Math.round(1000 / fps));
+  if (!force && state.lastSent && (now - state.lastSent) < minInterval) {
+    // too soon; schedule next allowed tick
+    scheduleSend();
+    return;
+  }
   const bitmap = packScreen();
   const ok = publishCommand({ t: 'image', w: bitmap.w, h: bitmap.h, data: base64(bitmap.bytes) });
-  const now = Date.now();
+  state.lastSent = Date.now();
   $('send-state').textContent = ok
-    ? 'sent ' + new Date(now).toLocaleTimeString()
+    ? 'sent ' + new Date(state.lastSent).toLocaleTimeString()
     : 'preview only — not connected';
-  state.lastSent = now;
 }
 
-function scheduleSend() {
+function scheduleSend(immediate) {
   if (!state.live) return;
   if (state.sendTimer) return;
-  const interval = Math.max(70, Math.round(1000 / Math.max(1, state.fps)));
-  state.sendTimer = setTimeout(sendFrame, interval);
+  const fps = Math.max(1, Number(state.animFps || state.fps) || 8);
+  const minInterval = Math.max(80, Math.round(1000 / fps));
+  const elapsed = state.lastSent ? (Date.now() - state.lastSent) : minInterval;
+  const wait = immediate ? Math.max(0, minInterval - elapsed) : minInterval;
+  state.sendTimer = setTimeout(sendFrame, wait);
 }
 
 /* ── Widget list ────────────────────────────────────────────────────────── */
@@ -815,8 +872,10 @@ function renderInspector() {
   if (['text', 'button', 'slider', 'indicator', 'progress'].includes(widget.type)) html += fieldHtml('Bound variable', '<input type="text" list="vars" data-prop="bind" value="' + esc(widget.bind || '') + '" placeholder="e.g. temp">');
   if (widget.type === 'text') {
     html += fieldHtml('Font size', '<select data-prop="size"><option value="1"' + (widget.size === 1 ? ' selected' : '') + '>Small 6×12</option><option value="2"' + (widget.size === 2 ? ' selected' : '') + '>Large 10×20</option></select>');
-    html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px">' +
-      '<input type="checkbox" data-prop="invert"' + (widget.invert ? ' checked' : '') + '> Invert background</label>';
+    html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="invert"' + (widget.invert ? ' checked' : '') + '> Invert background</label>';
+    html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="bg"' + (widget.bg ? ' checked' : '') + '> Solid text background</label>';
+    html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="scroll"' + (widget.scroll ? ' checked' : '') + '> Running text (scroll)</label>';
+    html += fieldHtml('Scroll speed (px/s)', '<input type="number" data-prop="scrollSpeed" min="5" max="200" value="' + (Number(widget.scrollSpeed) || 30) + '">');
   }
   if (widget.type === 'button' || widget.type === 'indicator') {
     html += fieldHtml('State', '<select data-prop="value"><option value="0"' + (widget.value ? '' : ' selected') + '>Off</option><option value="1"' + (widget.value ? ' selected' : '') + '>On</option></select>');
@@ -844,7 +903,7 @@ function renderInspector() {
     input.addEventListener('input', () => {
       const key = input.dataset.prop;
       let value = input.value;
-      if (input.type === 'number' || input.type === 'range' || key === 'size' || key === 'value') value = Number(value);
+      if (input.type === 'number' || input.type === 'range' || key === 'size' || key === 'value' || key === 'scrollSpeed') value = Number(value);
       if (input.type === 'checkbox') value = input.checked;
       widget[key] = value;
       if (state.rt[widget.id]) delete state.rt[widget.id][key];
@@ -855,6 +914,7 @@ function renderInspector() {
       clampWidget(widget);
       markChanged();
       renderWidgetList();
+      syncAnim();
     });
   });
 
@@ -1034,12 +1094,28 @@ const BK = {
   set: { c: 'var', n: 'set variable to', d: 'Store a number or text in a variable. Use it in text as {name}.', t: ['set ', ['v', 'v', ''], ' to ', ['s', 's', '0']] },
   change: { c: 'var', n: 'change variable by', d: 'Add a number to the current value of a variable.', t: ['change ', ['v', 'v', ''], ' by ', ['s', 's', '1']] },
   pin: { c: 'hw', n: 'set pin to', d: 'Send a value to an output pin on the board.', t: ['set pin ', ['io', 'v', ''], ' to ', ['s', 's', '1']] },
-  widget: { c: 'scr', n: 'set widget to', d: 'Change a widget on the screen: its value, text or visibility.', t: ['set ', ['w', 'w', ''], ['p', 'p', 'value'], ' to ', ['s', 's', '1']] },
+  widget: { c: 'scr', n: 'set widget to', d: 'Change a widget on the screen: its value, text, visible, x, y, w, h.', t: ['set ', ['w', 'w', ''], ['p', 'p', 'value'], ' to ', ['s', 's', '1']] },
+  move: { c: 'scr', n: 'move widget by', d: 'Move a widget by dx/dy pixels.', t: ['move ', ['w', 'w', ''], ' by x ', ['s', 'dx', '1'], ' y ', ['s', 'dy', '0']] },
+  goto: { c: 'scr', n: 'go to x y', d: 'Move a widget to absolute coordinates.', t: ['set ', ['w', 'w', ''], ' to x ', ['s', 'x', '0'], ' y ', ['s', 'y', '0']] },
+  costume: { c: 'scr', n: 'switch costume', d: 'Switch to another costume (screen layout) live.', t: ['switch costume to ', ['c', 'c', '']] },
+  nextcostume: { c: 'scr', n: 'next costume', d: 'Switch to the next costume.', t: ['next costume'] },
   clear: { c: 'scr', n: 'hide all widgets', d: 'Hide every widget. Use show all widgets to bring them back.', t: ['hide all widgets'] },
   show: { c: 'scr', n: 'show all widgets', d: 'Show every widget again.', t: ['show all widgets'] },
+  send: { c: 'scr', n: 'send frame now', d: 'Force send current frame to device immediately.', t: ['send frame now'] },
   log: { c: 'scr', n: 'log message', d: 'Write a message to the Log tab. {name} shows a variable value.', t: ['log ', ['s', 's', 'T={temp}']] }
 };
 const CATS = { ctl: 'Control', var: 'Variables', hw: 'Hardware', scr: 'Screen' };
+function varNames() { return [...new Set((state.io || []).map(i=>i.name).concat(Object.keys(state.vars || {})).filter(Boolean))]; }
+function renderVarChips() {
+  const names = varNames();
+  const box = $('var-chips');
+  if (!box) return;
+  box.innerHTML = names.length ? names.map(n => `<span class="var-chip" draggable="true" data-varname="${esc(n)}" title="Drag into a value field, or click to copy name">${esc(n)}</span>`).join('') : '<span class="hint">No variables yet. Create one in a "set variable" block.</span>';
+  box.querySelectorAll('[data-varname]').forEach(el => {
+    el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', el.dataset.varname); e.dataTransfer.setData('text/var', el.dataset.varname); });
+    el.addEventListener('click', async () => { try { await navigator.clipboard.writeText(el.dataset.varname); log('Variable copied: ' + el.dataset.varname); } catch { log('Variable: ' + el.dataset.varname); } });
+  });
+}
 const isOut = (i) => i.kind === 'dout' || i.kind === 'pwm';
 function mk(k) {
   const d = BK[k], a = {};
@@ -1051,21 +1127,36 @@ function mk(k) {
   return b;
 }
 function buildPalette() {
-  $('palette').innerHTML = Object.keys(CATS).map((c) => '<h4 class="' + c + '">' + CATS[c] + '</h4>' +
-    Object.keys(BK).filter((k) => BK[k].c === c).map((k) => '<div class="pi ' + c + '" draggable="true" data-new="' + k + '" title="' + esc(BK[k].d || BK[k].n) + '">' + BK[k].n + '</div>').join('')).join('');
+  $('palette').innerHTML = Object.keys(CATS).map((c) => {
+    const head = '<h4 class="' + c + '">' + CATS[c] + '</h4>';
+    const chips = (c === 'var') ? '<div id="var-chips" class="var-chips"></div>' : '';
+    const items = Object.keys(BK).filter((k) => BK[k].c === c).map((k) => '<div class="pi ' + c + '" draggable="true" data-new="' + k + '" title="' + esc(BK[k].d || BK[k].n) + '">' + BK[k].n + '</div>').join('');
+    return head + chips + items;
+  }).join('');
+  renderVarChips();
 }
 function fld(it, b) {
   const ty = it[0], key = it[1], val = b.a && key in b.a ? b.a[key] : it[2];
   const sel = (arr) => '<select data-f="' + key + '">' + arr.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
   if (ty === 'o') return sel(['>', '<', '=', '≠', '≥', '≤'].map((x) => [x, x]));
-  if (ty === 'p') return sel([['value', 'value'], ['text', 'text'], ['visible', 'visible']]);
+  if (ty === 'p') return sel([['value', 'value'], ['text', 'text'], ['visible', 'visible'], ['x', 'x'], ['y', 'y'], ['w', 'width'], ['h', 'height'], ['scroll', 'scroll (0/1)'], ['scrollSpeed', 'scroll speed']]);
   if (ty === 'w') return sel([['', '(pick widget)']].concat(state.widgets.map((w) => {
     const typeName = TYPES[w.type] ? TYPES[w.type].name : w.type;
     const label = (w.label || '').trim();
     return [w.id, label || typeName + ' #' + (state.widgets.indexOf(w) + 1)];
   })));
   if (ty === 'io') return sel([['', '(pick pin)']].concat(state.io.filter(isOut).map((i) => [i.name, i.name + ' (GPIO ' + i.pin + ')'])));
-  return '<input class="sl-' + ty + '" title="' + ({ v: 'variable name', n: 'number', s: 'number, variable or text' }[ty] || '') + '" data-f="' + key + '" value="' + esc(val) + '" size="' + Math.max(3, String(val).length + 1) + '"' + (ty === 'v' ? ' list="vars"' : '') + '>';
+  if (ty === 'c') return sel([['', '(pick costume)']].concat((state.costumes || []).map((c, i) => [String(i), c.name || ('Costume ' + (i+1))])));
+  if (ty === 'v') {
+    const names = [...new Set((state.io || []).map(i => i.name).concat(Object.keys(state.vars || {})).filter(Boolean))];
+    const opts = [['', '(pick variable)']].concat(names.map(n => [n, n]));
+    if (val && !names.includes(String(val))) opts.push([String(val), String(val)]);
+    opts.push(['__new__', '+ New variable…']);
+    return '<select data-f="' + key + '" data-varsel="1">' + opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+  }
+  const listAttr = (ty === 's') ? ' list="vars"' : '';
+  const ph = (ty === 's') ? ' placeholder="value or {var}"' : '';
+  return '<input class="sl-' + ty + '" title="' + ({ v: 'variable name', n: 'number', s: 'number, variable name, or text' }[ty] || '') + '" data-f="' + key + '" value="' + esc(val) + '" size="' + Math.max(3, String(val).length + 1) + '"' + listAttr + ph + '>';
 }
 function blkHtml(list, base) {
   return list.map((b, i) => {
@@ -1141,6 +1232,23 @@ scriptEl.addEventListener('input', (e) => {
   blockAt(blk.dataset.p).a[f] = e.target.value;
   autosave();
 });
+scriptEl.addEventListener('change', (e) => {
+  const f = e.target.dataset.f, blk = e.target.closest('.blk');
+  if (!f || !blk) return;
+  if (e.target.dataset.varsel === '1' && e.target.value === '__new__') {
+    const name = prompt('New variable name');
+    if (name && name.trim()) {
+      const v = name.trim().replace(/[^a-zA-Z0-9_]/g, '_');
+      setVar(v, state.vars[v] ?? 0);
+      blockAt(blk.dataset.p).a[f] = v;
+      renderStepList(); saveScene(true);
+    } else {
+      renderStepList();
+    }
+    return;
+  }
+  if (e.target.tagName === 'SELECT') { blockAt(blk.dataset.p).a[f] = e.target.value; saveScene(true); }
+});
 scriptEl.addEventListener('click', (e) => {
   const p = e.target.dataset.del;
   if (p === undefined) return;
@@ -1185,6 +1293,25 @@ scriptEl.addEventListener('dragover', (e) => { e.preventDefault(); showBar(dropT
 scriptEl.addEventListener('dragleave', (e) => { if (!scriptEl.contains(e.relatedTarget)) showBar(null); });
 scriptEl.addEventListener('dragend', () => showBar(null));
 scriptEl.addEventListener('drop', (e) => {
+  // Drop variable name into a field
+  const field = e.target.closest && e.target.closest('input[data-f],select[data-f]');
+  if (field) {
+    const vname = e.dataTransfer.getData('text/var') || (! (e.dataTransfer.getData('text')||'').startsWith('new:') && ! (e.dataTransfer.getData('text')||'').startsWith('mv:') ? e.dataTransfer.getData('text/plain') : '');
+    if (vname) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (field.tagName === 'SELECT') {
+        let opt = Array.from(field.options).find(o => o.value === vname);
+        if (!opt) { opt = document.createElement('option'); opt.value = vname; opt.textContent = vname; field.insertBefore(opt, field.lastElementChild || null); }
+        field.value = vname;
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        field.value = vname;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return;
+    }
+  }
   e.preventDefault();
   const t = dropTarget(e), data = e.dataTransfer.getData('text') || dragSrc;
   showBar(null);
@@ -1231,14 +1358,47 @@ function setVar(n, v) {
   if (io) publishCommand({ t: 'pin', n: io.pin, v: Number(v) || 0, k: io.kind });
   onVars();
 }
-function onVars() { draw(); scheduleSend(); updateVarsView(); }
+function onVars() { draw(); scheduleSend(); updateVarsView(); syncAnim(); }
 function setWidget(id, prop, raw) {
-  if (!state.widgets.some((i) => i.id === id)) return;
+  const w = state.widgets.find((i) => i.id === id);
+  if (!w) return;
   const o = state.rt[id] || (state.rt[id] = {});
-  if (prop === 'text') o.label = String(raw);
-  else if (prop === 'visible') o.visible = !!Number(ev(raw));
-  else o.value = Number(ev(raw)) || 0;
+  const v = ev(raw);
+  if (prop === 'text') o.label = String(v);
+  else if (prop === 'visible') o.visible = !!Number(v);
+  else if (prop === 'scroll') { o.scroll = !!Number(v); }
+  else if (prop === 'scrollSpeed') o.scrollSpeed = Math.max(5, Number(v) || 30);
+  else if (prop === 'x' || prop === 'y' || prop === 'w' || prop === 'h') {
+    const n = Math.round(Number(v) || 0);
+    if (prop === 'x') o.x = clamp(n, -w.w + 1, state.w - 1);
+    if (prop === 'y') o.y = clamp(n, -w.h + 1, state.h - 1);
+    if (prop === 'w') o.w = clamp(n, 1, state.w);
+    if (prop === 'h') o.h = clamp(n, 1, state.h);
+  } else {
+    o.value = Number(v) || 0;
+  }
   onVars();
+  syncAnim();
+}
+function moveWidget(id, dx, dy) {
+  const w = state.widgets.find((i) => i.id === id);
+  if (!w) return;
+  const o = state.rt[id] || (state.rt[id] = {});
+  const baseX = ('x' in o) ? o.x : w.x;
+  const baseY = ('y' in o) ? o.y : w.y;
+  o.x = clamp(Math.round((Number(baseX)||0) + (Number(dx)||0)), -w.w + 1, state.w - 1);
+  o.y = clamp(Math.round((Number(baseY)||0) + (Number(dy)||0)), -w.h + 1, state.h - 1);
+  onVars();
+  syncAnim();
+}
+function gotoWidget(id, x, y) {
+  const w = state.widgets.find((i) => i.id === id);
+  if (!w) return;
+  const o = state.rt[id] || (state.rt[id] = {});
+  o.x = clamp(Math.round(Number(x)||0), -w.w + 1, state.w - 1);
+  o.y = clamp(Math.round(Number(y)||0), -w.h + 1, state.h - 1);
+  onVars();
+  syncAnim();
 }
 async function exec(list, tok) {
   for (const b of list) {
@@ -1253,7 +1413,12 @@ async function exec(list, tok) {
       case 'set': case 'pin': setVar(a.v, ev(a.s)); break;
       case 'change': setVar(a.v, (Number(state.vars[a.v]) || 0) + (Number(ev(a.s)) || 0)); break;
       case 'widget': setWidget(a.w, a.p, a.s); break;
+      case 'move': moveWidget(a.w, Number(ev(a.dx)) || 0, Number(ev(a.dy)) || 0); break;
+      case 'goto': gotoWidget(a.w, Number(ev(a.x)) || 0, Number(ev(a.y)) || 0); break;
+      case 'costume': applyCostume(Number(ev(a.c)) || 0, true); break;
+      case 'nextcostume': applyCostume((state.costumeIndex + 1) % Math.max(1, state.costumes.length), true); break;
       case 'clear': case 'show': state.widgets.forEach((w) => { (state.rt[w.id] = state.rt[w.id] || {}).visible = b.k === 'show'; }); onVars(); break;
+      case 'send': sendFrame(true); break;
       case 'log': log(fmt(a.s)); break;
     }
   }
@@ -1301,12 +1466,22 @@ function renderIo() {
   updateVarsView(); renderStepList();
 }
 function updateVarsView() {
-  const names = [...new Set(state.io.map((i) => i.name).concat(Object.keys(state.vars)))].filter(Boolean);
+  const names = varNames();
   $('vars').innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
   $('vars-view').textContent = names.filter((n) => n in state.vars).map((n) => n + '=' + rv(state.vars[n])).join('   ');
   document.querySelectorAll('#io-list .io').forEach((row) => {
     const r = state.io[+row.dataset.i], el = row.querySelector('[data-k=sim]');
     if (r && el && document.activeElement !== el && r.name in state.vars) el.value = rv(state.vars[r.name]);
+  });
+  renderVarChips();
+  // refresh variable dropdowns in blocks so newly created vars appear
+  document.querySelectorAll('select[data-varsel="1"]').forEach(sel => {
+    const cur = sel.value;
+    const opts = [['', '(pick variable)']].concat(names.map(n => [n,n]));
+    if (cur && !names.includes(cur) && cur !== '__new__') opts.push([cur, cur]);
+    opts.push(['__new__', '+ New variable…']);
+    const html = opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(o[0])===String(cur)?' selected':'') + '>' + esc(o[1]) + '</option>').join('');
+    if (sel.innerHTML !== html) sel.innerHTML = html;
   });
 }
 $('io-list').addEventListener('input', (e) => {
@@ -1361,6 +1536,93 @@ $('reset-rt').addEventListener('click', () => {
 })();
 buildPalette();
 
+/* ── Animation + Costumes ───────────────────────────────────────────────────────── */
+function hasAnimatedText() {
+  return state.widgets.some((w) => w && w.type === 'text' && w.visible && w.scroll && (w.label || ''));
+}
+function applyAnimFps() {
+  // For scrolling text keep a reasonable live rate (avoids lag/spam)
+  const base = Math.max(1, Number(state.fps) || 8);
+  state.animFps = hasAnimatedText() ? Math.min(12, Math.max(6, base)) : base;
+}
+function syncAnim() {
+  applyAnimFps();
+  const need = hasAnimatedText() && state.live;
+  if (need && !state.animTimer) {
+    const tick = () => {
+      state.animTimer = 0;
+      if (!hasAnimatedText() || !state.live) { draw(); return; }
+      // draw locally; sendFrame() is rate-limited by scheduleSend() logic below
+      draw();
+      scheduleSend(true);
+      const ms = Math.round(1000 / Math.max(1, state.animFps || 10));
+      state.animTimer = setTimeout(tick, ms);
+    };
+    tick();
+  } else if (!need && state.animTimer) {
+    clearTimeout(state.animTimer);
+    state.animTimer = 0;
+  }
+}
+
+function snapshotCostumes() {
+  // keep current costume in sync
+  const c = state.costumes[state.costumeIndex];
+  if (c) { c.widgets = JSON.parse(JSON.stringify(state.widgets)); c.name = c.name || ('Costume ' + (state.costumeIndex+1)); }
+}
+
+function renderCostumeList() {
+  const list = $('costume-list');
+  if (!list) return;
+  ensureCostumes();
+  list.innerHTML = state.costumes.map((c, i) => `
+    <div class="costume-item ${i===state.costumeIndex?'active':''}" data-ci="${i}" title="Click to edit this costume">
+      <span class="cidx">${i+1}</span>
+      <span class="cname">${esc(c.name || ('Costume ' + (i+1)))}</span>
+    </div>`).join('');
+  list.querySelectorAll('[data-ci]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.dataset.ci);
+      if (idx === state.costumeIndex) return;
+      applyCostume(idx, true);
+      log('Editing costume: ' + (state.costumes[state.costumeIndex].name || ('Costume ' + (state.costumeIndex+1))));
+    });
+  });
+}
+
+function ensureCostumes() {
+  if (!Array.isArray(state.costumes) || !state.costumes.length) {
+    state.costumes = [{ name: 'Costume 1', widgets: JSON.parse(JSON.stringify(state.widgets || [])) }];
+    state.costumeIndex = 0;
+  }
+  state.costumeIndex = clamp(Number(state.costumeIndex) || 0, 0, state.costumes.length - 1);
+  // ensure names
+  state.costumes.forEach((c, i) => { if (!c.name) c.name = 'Costume ' + (i+1); if (!Array.isArray(c.widgets)) c.widgets = []; });
+}
+
+function applyCostume(index, silent) {
+  ensureCostumes();
+  if (!state.costumes.length) return;
+  snapshotCostumes();
+  state.costumeIndex = ((index % state.costumes.length) + state.costumes.length) % state.costumes.length;
+  const c = state.costumes[state.costumeIndex];
+  state.widgets = JSON.parse(JSON.stringify(c.widgets || []));
+  state.widgets.forEach(clampWidget);
+  state.selected = null;
+  state.rt = {};
+  renderWidgetList();
+  renderInspector();
+  renderScenarios();
+  renderStepList();
+  draw();
+  scheduleSend();
+  renderCostumeList();
+  resetHistory();
+  autosave();
+  syncAnim();
+  if (!silent) log('Switched to ' + (c.name || 'costume') + '.');
+}
+
 /* ── Storage ────────────────────────────────────────────────────────────── */
 function sceneKey() {
   return 'oled_scene_' + (state.deviceId || 'default');
@@ -1375,12 +1637,15 @@ function autosave() {
 
 function saveScene(silent) {
   try {
+    snapshotCostumes();
     localStorage.setItem(sceneKey(), JSON.stringify({
       display: state.display,
       widgets: state.widgets,
       scenarios: state.scenarios,
       scenarioIndex: state.scenarioIndex,
-      io: state.io
+      io: state.io,
+      costumes: state.costumes,
+      costumeIndex: state.costumeIndex
     }));
     if (!silent) log('Scene saved.');
   } catch (error) {
@@ -1409,8 +1674,13 @@ function loadScene() {
   applyDisplay();
   state.io = data && Array.isArray(data.io) ? data.io : [];
   state.scenarios.forEach(migrateScenario);
+  state.costumes = (data && Array.isArray(data.costumes) && data.costumes.length) ? data.costumes : [{ name: 'Costume 1', widgets: JSON.parse(JSON.stringify(state.widgets)) }];
+  state.costumeIndex = (data && Number.isFinite(Number(data.costumeIndex))) ? Number(data.costumeIndex) : 0;
+  ensureCostumes();
+  renderCostumeList();
   resetHistory();
   renderIo();
+  syncAnim();
 }
 
 function applyDisplay() {
@@ -1894,6 +2164,62 @@ $('del-scenario').addEventListener('click', () => {
 $('run-scenario').addEventListener('click', runScenario);
 $('stop-scenario').addEventListener('click', stopScenario);
 
+$('costume-add').addEventListener('click', () => {
+  snapshotCostumes();
+  const name = prompt('Costume name', 'Costume ' + (state.costumes.length + 1));
+  if (!name) return;
+  // New costume starts as a clean layout (like Scratch "new costume"), not a copy.
+  state.costumes.push({ name, widgets: [] });
+  state.costumeIndex = state.costumes.length - 1;
+  state.widgets = [];
+  state.selected = null;
+  state.rt = {};
+  refreshAll();
+  renderCostumeList();
+  renderStepList();
+  saveScene();
+  log('New empty costume created. Add widgets on the canvas.');
+});
+$('costume-dup').addEventListener('click', () => {
+  snapshotCostumes();
+  const cur = state.costumes[state.costumeIndex];
+  const copy = { name: ((cur && cur.name) || 'Costume') + ' copy', widgets: JSON.parse(JSON.stringify(state.widgets)) };
+  state.costumes.splice(state.costumeIndex + 1, 0, copy);
+  state.costumeIndex++;
+  state.selected = null;
+  state.rt = {};
+  refreshAll();
+  renderCostumeList();
+  renderStepList();
+  saveScene();
+  log('Costume duplicated.');
+});
+$('costume-del').addEventListener('click', () => {
+  if (state.costumes.length <= 1) { log('At least one costume is required.'); return; }
+  if (!confirm('Delete this costume?')) return;
+  state.costumes.splice(state.costumeIndex, 1);
+  state.costumeIndex = clamp(state.costumeIndex, 0, state.costumes.length - 1);
+  const c = state.costumes[state.costumeIndex];
+  state.widgets = JSON.parse(JSON.stringify(c.widgets || []));
+  state.selected = null;
+  state.rt = {};
+  refreshAll();
+  renderCostumeList();
+  renderStepList();
+  saveScene();
+  syncAnim();
+});
+$('costume-rename').addEventListener('click', () => {
+  const c = state.costumes[state.costumeIndex];
+  if (!c) return;
+  const name = prompt('Rename costume', c.name || '');
+  if (!name) return;
+  c.name = name;
+  renderCostumeList();
+  renderStepList();
+  saveScene();
+});
+
 $('export-btn').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({
     display: state.display,
@@ -1921,7 +2247,10 @@ $('import-btn').addEventListener('click', () => {
       state.scenarios = Array.isArray(data.scenarios) && data.scenarios.length ? data.scenarios : [defaultScenario()];
       state.scenarioIndex = 0;
       state.scenarios.forEach(migrateScenario);
-      state.io = Array.isArray(data.io) ? data.io : [];
+            state.io = Array.isArray(data.io) ? data.io : [];
+      state.costumes = Array.isArray(data.costumes) && data.costumes.length ? data.costumes : [{ name:'Costume 1', widgets: JSON.parse(JSON.stringify(state.widgets)) }];
+      state.costumeIndex = Number(data.costumeIndex) || 0;
+      ensureCostumes(); renderCostumeList();
       renderIo();
       if (DISPLAYS[data.display]) { state.display = data.display; $('display-model').value = state.display; }
       state.selected = null;
@@ -1932,6 +2261,7 @@ $('import-btn').addEventListener('click', () => {
       renderInspector();
       saveScene();
       snapshot();
+      syncAnim();
       log('Scene imported.');
     } catch (error) {
       log('Cannot import this file: ' + error.message);
