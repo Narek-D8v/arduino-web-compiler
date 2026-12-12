@@ -1626,15 +1626,20 @@ async function pollOledStatus(requestId) {
     const res = await fetch('/api/status?request_id=' + encodeURIComponent(requestId) + '&workflow=oled.yml', { cache: 'no-store' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
-      oledBuildUi(true);
-      oledSetBuildState('Status error: ' + (data.error || ('HTTP ' + res.status)));
+      const err = (data && (data.error || data.message)) || ('HTTP ' + res.status);
+      // Keep waiting for the firmware binary (meta.json polling) even if Actions status is unavailable.
+      if (res.status === 404) {
+        oledSetBuildState('Cannot read Actions status (404). Check Vercel MY_GITHUB_TOKEN has Actions:read permission for this repo. Still waiting for firmware…');
+      } else {
+        oledSetBuildState('Status unavailable: ' + err + '. Still waiting for firmware…');
+      }
+      $('oled-build-steps').innerHTML = '<div class="oled-step run"><span class="dot"></span><span>Waiting for firmware binary (meta.json)…</span></div>';
       return null;
     }
     oledRenderProgress(data);
     return data;
   } catch (e) {
-    oledBuildUi(true);
-    oledSetBuildState('Status error: ' + (e && e.message ? e.message : e));
+    oledSetBuildState('Status unavailable: ' + (e && e.message ? e.message : e) + '. Still waiting for firmware…');
     return null;
   }
 }
@@ -1699,6 +1704,15 @@ function watchBuild(data, button) {
   tickStatus();
   oledStatusTimer = setInterval(tickStatus, 4000);
 
+  const metaCandidates = [data.meta_url];
+  // Backward compat: older API returned URLs without /oled/ prefix.
+  if (data.meta_url && data.meta_url.includes('/oled-builds/meta.json')) {
+    metaCandidates.push(data.meta_url.replace('/oled-builds/meta.json', '/oled-builds/oled/meta.json'));
+  }
+  if (data.meta_url && data.meta_url.includes('/oled-builds/oled/meta.json')) {
+    metaCandidates.push(data.meta_url.replace('/oled-builds/oled/meta.json', '/oled-builds/meta.json'));
+  }
+
   state.buildTimer = setInterval(async () => {
     if (Date.now() - started > 20 * 60 * 1000) {
       clearInterval(state.buildTimer); state.buildTimer = 0;
@@ -1709,16 +1723,29 @@ function watchBuild(data, button) {
       return;
     }
     try {
-      const response = await fetch(data.meta_url + '?t=' + Date.now(), { cache: 'no-store' });
-      if (!response.ok) return;
-      const meta = await response.json();
-      if (meta.request_id !== data.request_id) return;
+      let meta = null;
+      let usedMetaUrl = data.meta_url;
+      for (const url of metaCandidates) {
+        const response = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!response.ok) continue;
+        const m = await response.json().catch(() => null);
+        if (m && m.request_id === data.request_id) { meta = m; usedMetaUrl = url; break; }
+      }
+      if (!meta) return;
       clearInterval(state.buildTimer); state.buildTimer = 0;
       clearInterval(oledStatusTimer); oledStatusTimer = 0;
       button.disabled = false;
       // one final status render if we have it
       if (lastStatus) { lastStatus.status = 'completed'; lastStatus.conclusion = lastStatus.conclusion || 'success'; oledRenderProgress(lastStatus); }
-      firmwareReady(meta, data);
+      else { oledSetBuildState('Firmware ready (meta.json found).'); }
+      // If we found meta at the alternate path, also fix manifest/firmware URLs.
+      const fixed = Object.assign({}, data);
+      if (usedMetaUrl !== data.meta_url) {
+        const base = usedMetaUrl.replace(/\/meta\.json$/, '');
+        fixed.manifest_url = base + '/manifest.json';
+        fixed.firmware_url = base + '/firmware.bin';
+      }
+      firmwareReady(meta, fixed);
     } catch (error) {}
   }, 5000);
 }
@@ -1728,6 +1755,7 @@ function firmwareReady(meta, data) {
   $('flash-btn').setAttribute('manifest', data.manifest_url + '?v=' + version);
   const slot = $('flash-slot');
   if (slot) slot.disabled = false;
+  try { $('flash-btn').setAttribute('activatable', ''); } catch(e) {}
   const link = $('download-link');
   link.href = meta.merged ? data.firmware_url + '?v=' + version : data.manifest_url;
   link.textContent = meta.merged ? '⬇ Download firmware.bin' : '⬇ Download manifest';
