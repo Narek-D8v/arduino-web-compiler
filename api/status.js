@@ -2,7 +2,7 @@
 
 const username = process.env.GITHUB_OWNER || 'Narek-D8v';
 const repo = process.env.GITHUB_REPO || 'arduino-web-compiler';
-const workflowFile = 'compile.yml';
+const defaultWorkflowFile = 'compile.yml';
 
 function setCors(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -32,6 +32,10 @@ module.exports = async (req, res) => {
                 success: false,
                 error: 'request_id is required'
             });
+        }
+        const workflowFile = String(req.query.workflow || defaultWorkflowFile).trim() || defaultWorkflowFile;
+        if (!/^[a-zA-Z0-9._-]+\.yml$/.test(workflowFile)) {
+            return res.status(400).json({ success: false, error: 'Invalid workflow' });
         }
 
         const githubToken = process.env.MY_GITHUB_TOKEN;
