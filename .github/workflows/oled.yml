@@ -1,0 +1,170 @@
+name: OLED Firmware Build
+run-name: OLED firmware ${{ github.event.client_payload.request_id }}
+
+on:
+  repository_dispatch:
+    types: [oled_build]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      OLED_REQUEST_ID: ${{ github.event.client_payload.request_id }}
+      OLED_CREDENTIALS: ${{ toJSON(github.event.client_payload.secrets) }}
+      OLED_BOARD: ${{ github.event.client_payload.board }}
+      OLED_FQBN: ${{ github.event.client_payload.fqbn }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install Platform and Libraries
+        run: |
+          arduino-cli core update-index --additional-urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+          arduino-cli lib install "U8g2"
+          arduino-cli lib install "PubSubClient"
+          arduino-cli lib install "ArduinoJson@7.4.3"
+
+      - name: Write Credentials
+        env:
+          OLED_CREDENTIALS: ${{ toJSON(github.event.client_payload.secrets) }}
+        run: |
+          python3 <<'PY'
+          import json
+          import os
+
+          def c_string(value, limit=128):
+              text = str(value or "")[:limit]
+              return text.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "")
+
+          def to_int(value, default, low, high):
+              try:
+                  number = int(value)
+              except (TypeError, ValueError):
+                  return default
+              return max(low, min(high, number))
+
+          data = json.loads(os.environ.get("OLED_CREDENTIALS") or "{}") or {}
+          lines = [
+              "#pragma once",
+              "// Wi-Fi and broker passwords are not compiled into the binary.",
+              "// They are stored on the board through its setup page.",
+              f'#define DEVICE_ID "{c_string(data.get("DEVICE_ID"), 32)}"',
+              f'#define MQTT_HOST "{c_string(data.get("MQTT_HOST") or "broker.emqx.io")}"',
+              f'#define MQTT_PORT {to_int(data.get("MQTT_PORT"), 8883, 1, 65535)}',
+              f'#define OLED_W {to_int(data.get("OLED_W"), 128, 64, 128)}',
+              f'#define OLED_H {to_int(data.get("OLED_H"), 64, 32, 64)}',
+              f'#define OLED_KIND {to_int(data.get("OLED_KIND"), 0, 0, 1)}',
+              "",
+          ]
+          with open("firmware/oled/credentials.h", "w", encoding="utf-8", newline="\n") as handle:
+              handle.write("\n".join(lines))
+          print("credentials.h written")
+          PY
+
+      - name: Compile Firmware
+        run: |
+          BOARD="${OLED_BOARD:-esp32}"
+          case "$BOARD" in
+            esp32-s3*) FQBN="${OLED_FQBN:-esp32:esp32:esp32s3}" ;;
+            esp32-c3*) FQBN="${OLED_FQBN:-esp32:esp32:esp32c3}" ;;
+            *) FQBN="${OLED_FQBN:-esp32:esp32:esp32}" ;;
+          esac
+
+          arduino-cli compile --fqbn "$FQBN" --output-dir out --export-binaries firmware/oled
+          echo "=== Output ==="
+          ls -la out/
+
+      - name: Publish Firmware
+        env:
+          OLED_CREDENTIALS: ${{ toJSON(github.event.client_payload.secrets) }}
+        run: |
+          set -e
+          git config --global user.name "GitHub Actions Bot"
+          git config --global user.email "actions@github.com"
+          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
+
+          mkdir -p oled
+          rm -f oled/*.bin oled/manifest.json oled/meta.json
+
+          BOARD="${OLED_BOARD:-esp32}"
+          case "$BOARD" in
+            esp32-s3*) CHIP="ESP32-S3"; BOOT_OFFSET="0" ;;
+            esp32-c3*) CHIP="ESP32-C3"; BOOT_OFFSET="0" ;;
+            *) CHIP="ESP32"; BOOT_OFFSET="4096" ;;
+          esac
+
+          REPO="${{ github.repository }}"
+          BASE="https://raw.githubusercontent.com/$REPO/oled-builds"
+
+          MERGED=$(find out -name "*.merged.bin" | head -1)
+          if [ -n "$MERGED" ]; then
+            echo "Using merged image: $MERGED"
+            cp "$MERGED" oled/firmware.bin
+            OLED_MERGED=1
+            PARTS="[{\"path\":\"$BASE/firmware.bin\",\"offset\":0}]"
+          else
+            echo "No merged image, publishing separate parts"
+            APP=$(find out -name '*.ino.bin' | head -1)
+            BOOT=$(find out -name '*bootloader*.bin' | head -1)
+            [ -n "$BOOT" ] || BOOT=$(find ~/.arduino15/packages/esp32 -name 'bootloader_dio_40m.bin' | head -1)
+            PART=$(find out -name '*partition*.bin' | head -1)
+            BOOT_APP=$(find ~/.arduino15/packages/esp32 -name "boot_app0.bin" | head -1)
+            if [ -z "$APP" ] || [ -z "$BOOT" ] || [ -z "$PART" ] || [ -z "$BOOT_APP" ]; then
+              echo "Missing firmware parts: app=$APP boot=$BOOT partitions=$PART boot_app0=$BOOT_APP"
+              exit 1
+            fi
+            cp "$APP" oled/app.bin
+            cp "$BOOT" oled/bootloader.bin
+            cp "$PART" oled/partitions.bin
+            cp "$BOOT_APP" oled/boot_app0.bin
+            OLED_MERGED=0
+            PARTS="[{\"path\":\"$BASE/bootloader.bin\",\"offset\":$BOOT_OFFSET},{\"path\":\"$BASE/partitions.bin\",\"offset\":32768},{\"path\":\"$BASE/boot_app0.bin\",\"offset\":57344},{\"path\":\"$BASE/app.bin\",\"offset\":65536}]"
+          fi
+          export OLED_MERGED
+
+          cat > oled/manifest.json <<EOF
+          {
+            "name": "OLED Control",
+            "version": "$OLED_REQUEST_ID",
+            "builds": [
+              {
+                "chipFamily": "$CHIP",
+                "parts": $PARTS
+              }
+            ]
+          }
+          EOF
+
+          python3 <<'PY'
+          import json
+          import os
+
+          data = json.loads(os.environ.get("OLED_CREDENTIALS") or "{}") or {}
+          meta = {
+              "request_id": os.environ.get("OLED_REQUEST_ID", ""),
+              "device_id": data.get("DEVICE_ID", ""),
+              "board": os.environ.get("OLED_BOARD", "esp32"),
+              "display": data.get("OLED_DISPLAY", ""),
+              "merged": os.environ.get("OLED_MERGED", "0") == "1",
+              "time": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+          }
+          with open("oled/meta.json", "w", encoding="utf-8", newline="\n") as handle:
+              json.dump(meta, handle, indent=2)
+          PY
+
+          git checkout -B oled-builds
+          git add oled
+          git commit -m "OLED firmware: $OLED_REQUEST_ID"
+          git push origin oled-builds --force
+          echo "Firmware published to the oled-builds branch"

@@ -542,11 +542,30 @@ jobs:
 
           git fetch origin main
           git checkout main
-          if [ ! -f "$REQUEST_PATH" ]; then
+
+          if [ -f "$REQUEST_PATH" ]; then
+            git rm "$REQUEST_PATH"
+          else
             echo "Request file already removed"
+          fi
+
+          # Keep only the newest compile requests so the folder cannot grow without limit.
+          KEEP_REQUESTS=50
+          if [ -d .compile-requests ]; then
+            find .compile-requests -maxdepth 1 -type f -name 'build-*.json' -printf '%f\n' \
+              | sed -E 's/^build-([0-9]+)-.*/\1 &/' \
+              | sort -n \
+              | head -n "-$KEEP_REQUESTS" \
+              | cut -d' ' -f2- \
+              | while IFS= read -r OLD_REQUEST; do
+                  [ -n "$OLD_REQUEST" ] && git rm -q ".compile-requests/$OLD_REQUEST"
+                done
+          fi
+
+          if git diff --cached --quiet; then
+            echo "Nothing to clean up"
             exit 0
           fi
 
-          git rm "$REQUEST_PATH"
           git commit -m "Cleanup compile request"
-          git push origin main
+          git push origin main || echo "Push failed, cleanup will retry on the next build"
