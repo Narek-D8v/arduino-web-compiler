@@ -1629,11 +1629,11 @@ async function pollOledStatus(requestId) {
       const err = (data && (data.error || data.message)) || ('HTTP ' + res.status);
       // Keep waiting for the firmware binary (meta.json polling) even if Actions status is unavailable.
       if (res.status === 404) {
-        oledSetBuildState('Cannot read Actions status (404). Check Vercel MY_GITHUB_TOKEN has Actions:read permission for this repo. Still waiting for firmware…');
+        oledSetBuildState('Cannot read Actions status (404). Token needs Actions:read. Falling back to firmware detection…');
       } else {
-        oledSetBuildState('Status unavailable: ' + err + '. Still waiting for firmware…');
+        oledSetBuildState('Status unavailable: ' + err + '. Falling back to firmware detection…');
       }
-      $('oled-build-steps').innerHTML = '<div class="oled-step run"><span class="dot"></span><span>Waiting for firmware binary (meta.json)…</span></div>';
+      $('oled-build-steps').innerHTML = '<div class="oled-step run"><span class="dot"></span><span>Waiting for firmware (checking meta.json)…</span></div>';
       return null;
     }
     oledRenderProgress(data);
@@ -1690,20 +1690,6 @@ function watchBuild(data, button) {
   const started = Date.now();
   let lastStatus = null;
 
-  const tickStatus = async () => {
-    lastStatus = await pollOledStatus(data.request_id);
-    if (lastStatus && lastStatus.found && lastStatus.status === 'completed' && lastStatus.conclusion !== 'success') {
-      clearInterval(state.buildTimer); state.buildTimer = 0;
-      clearInterval(oledStatusTimer); oledStatusTimer = 0;
-      button.disabled = false;
-      log('Build failed: ' + (lastStatus.conclusion || 'unknown') + '. Open Actions for details.');
-      setStatus('', 'Build failed');
-    }
-  };
-
-  tickStatus();
-  oledStatusTimer = setInterval(tickStatus, 4000);
-
   const metaCandidates = [data.meta_url];
   // Backward compat: older API returned URLs without /oled/ prefix.
   if (data.meta_url && data.meta_url.includes('/oled-builds/meta.json')) {
@@ -1712,6 +1698,60 @@ function watchBuild(data, button) {
   if (data.meta_url && data.meta_url.includes('/oled-builds/oled/meta.json')) {
     metaCandidates.push(data.meta_url.replace('/oled-builds/oled/meta.json', '/oled-builds/meta.json'));
   }
+
+  const tryFetchMeta = async () => {
+    for (const url of metaCandidates) {
+      try {
+        const response = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!response.ok) continue;
+        const m = await response.json().catch(() => null);
+        if (m && m.request_id === data.request_id) return { meta: m, usedMetaUrl: url };
+      } catch (e) {}
+    }
+    return null;
+  };
+
+  const finishReady = async (statusData) => {
+    if (!state.buildTimer && !oledStatusTimer) return; // already finished
+    clearInterval(state.buildTimer); state.buildTimer = 0;
+    clearInterval(oledStatusTimer); oledStatusTimer = 0;
+    button.disabled = false;
+    if (statusData) { statusData.status = 'completed'; statusData.conclusion = statusData.conclusion || 'success'; oledRenderProgress(statusData); }
+    // Try to read meta.json for accurate merged/download info, but don't block flashing on CDN lag.
+    const found = await tryFetchMeta();
+    const fixed = Object.assign({}, data);
+    let meta = { request_id: data.request_id, merged: true };
+    if (found) {
+      meta = found.meta;
+      if (found.usedMetaUrl !== data.meta_url) {
+        const base = found.usedMetaUrl.replace(/\/meta\.json$/, '');
+        fixed.manifest_url = base + '/manifest.json';
+        fixed.firmware_url = base + '/firmware.bin';
+      }
+    } else {
+      oledSetBuildState('Build complete. Firmware published (meta.json still propagating on CDN) — you can flash now.', statusData && statusData.html_url);
+      log('Build complete; meta.json not visible yet due to CDN delay, enabling Flash anyway.');
+    }
+    firmwareReady(meta, fixed);
+  };
+
+  const tickStatus = async () => {
+    lastStatus = await pollOledStatus(data.request_id);
+    if (!lastStatus || !lastStatus.found || lastStatus.status !== 'completed') return;
+    if (lastStatus.conclusion !== 'success') {
+      clearInterval(state.buildTimer); state.buildTimer = 0;
+      clearInterval(oledStatusTimer); oledStatusTimer = 0;
+      button.disabled = false;
+      log('Build failed: ' + (lastStatus.conclusion || 'unknown') + '. Open Actions for details.');
+      setStatus('', 'Build failed');
+      return;
+    }
+    // Actions finished successfully — publish step is inside the same job, so firmware is already pushed.
+    await finishReady(lastStatus);
+  };
+
+  tickStatus();
+  oledStatusTimer = setInterval(tickStatus, 4000);
 
   state.buildTimer = setInterval(async () => {
     if (Date.now() - started > 20 * 60 * 1000) {
@@ -1722,31 +1762,10 @@ function watchBuild(data, button) {
       log('Build is taking too long. Check GitHub → Actions → "OLED Firmware Build".');
       return;
     }
-    try {
-      let meta = null;
-      let usedMetaUrl = data.meta_url;
-      for (const url of metaCandidates) {
-        const response = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
-        if (!response.ok) continue;
-        const m = await response.json().catch(() => null);
-        if (m && m.request_id === data.request_id) { meta = m; usedMetaUrl = url; break; }
-      }
-      if (!meta) return;
-      clearInterval(state.buildTimer); state.buildTimer = 0;
-      clearInterval(oledStatusTimer); oledStatusTimer = 0;
-      button.disabled = false;
-      // one final status render if we have it
-      if (lastStatus) { lastStatus.status = 'completed'; lastStatus.conclusion = lastStatus.conclusion || 'success'; oledRenderProgress(lastStatus); }
-      else { oledSetBuildState('Firmware ready (meta.json found).'); }
-      // If we found meta at the alternate path, also fix manifest/firmware URLs.
-      const fixed = Object.assign({}, data);
-      if (usedMetaUrl !== data.meta_url) {
-        const base = usedMetaUrl.replace(/\/meta\.json$/, '');
-        fixed.manifest_url = base + '/manifest.json';
-        fixed.firmware_url = base + '/firmware.bin';
-      }
-      firmwareReady(meta, fixed);
-    } catch (error) {}
+    // Fallback path: if Actions status is unavailable (e.g. token missing Actions:read), unlock when meta.json appears.
+    const found = await tryFetchMeta();
+    if (!found) return;
+    await finishReady(lastStatus);
   }, 5000);
 }
 
