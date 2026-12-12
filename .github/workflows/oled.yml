@@ -113,7 +113,7 @@ jobs:
             echo "Using merged image: $MERGED"
             cp "$MERGED" oled/firmware.bin
             OLED_MERGED=1
-            PARTS="[{\"path\":\"$ASSET_BASE/firmware.bin\",\"offset\":0}]"
+            PARTS="[{\"path\":\"$ASSET_BASE/firmware.bin?v=$OLED_REQUEST_ID\",\"offset\":0}]"
           else
             echo "No merged image, publishing separate parts"
             APP=$(find out -name '*.ino.bin' | head -1)
@@ -130,7 +130,7 @@ jobs:
             cp "$PART" oled/partitions.bin
             cp "$BOOT_APP" oled/boot_app0.bin
             OLED_MERGED=0
-            PARTS="[{\"path\":\"$ASSET_BASE/bootloader.bin\",\"offset\":$BOOT_OFFSET},{\"path\":\"$ASSET_BASE/partitions.bin\",\"offset\":32768},{\"path\":\"$ASSET_BASE/boot_app0.bin\",\"offset\":57344},{\"path\":\"$ASSET_BASE/app.bin\",\"offset\":65536}]"
+            PARTS="[{\"path\":\"$ASSET_BASE/bootloader.bin?v=$OLED_REQUEST_ID\",\"offset\":$BOOT_OFFSET},{\"path\":\"$ASSET_BASE/partitions.bin?v=$OLED_REQUEST_ID\",\"offset\":32768},{\"path\":\"$ASSET_BASE/boot_app0.bin?v=$OLED_REQUEST_ID\",\"offset\":57344},{\"path\":\"$ASSET_BASE/app.bin?v=$OLED_REQUEST_ID\",\"offset\":65536}]"
           fi
           export OLED_MERGED
 
