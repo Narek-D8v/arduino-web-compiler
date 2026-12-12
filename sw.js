@@ -1,7 +1,8 @@
-const CACHE_NAME = 'arduino-cloud-ide-v2';
+const CACHE_NAME = 'arduino-cloud-ide-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/oled.html',
   '/site.webmanifest',
   '/favicon.ico',
   '/favicon-16x16.png',
@@ -35,15 +36,18 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/api/') || url.hostname === 'raw.githubusercontent.com') return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put('/index.html', copy));
-          return response;
-        })
-        .catch(() => caches.match('/index.html'))
-    );
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        const copy = response.clone();
+        const cache = await caches.open(CACHE_NAME);
+        const path = url.pathname === '/oled.html' ? '/oled.html' : '/index.html';
+        cache.put(path, copy);
+        return response;
+      } catch (e) {
+        return (await caches.match(request)) || (await caches.match(url.pathname)) || (await caches.match('/index.html'));
+      }
+    })());
     return;
   }
 

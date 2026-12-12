@@ -472,7 +472,7 @@ const log = (message) => {
 };
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = { white: [235, 242, 255], blue: [90, 200, 255], amber: [255, 176, 0], green: [90, 255, 140] };
-Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {}, bitmap: null, animTimer: 0, costumes: [], costumeIndex: 0 });
+Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {}, bitmap: null, animTimer: 0, animBase: Date.now(), costumes: [], costumeIndex: 0 });
 const off = document.createElement('canvas');
 off.getContext('2d', { willReadFrequently: true });
 const stage = $('stage'), selBox = $('sel');
@@ -553,13 +553,23 @@ function drawWidgetRaw(ctx, widget) {
       if (widget.bg) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; }
     }
     if (widget.scroll && label) {
-      const full = label + '   ';
-      const textW = Math.max(1, Math.ceil(ctx.measureText(full).width));
+      const textW = Math.max(1, Math.ceil(ctx.measureText(label).width));
       const speed = Math.max(5, Number(widget.scrollSpeed) || 30); // px per second
-      const t = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-      const offset = ((t * speed / 1000) % textW);
-      ctx.fillText(label, x + padX - offset, y + padY);
-      ctx.fillText(label, x + padX - offset + textW, y + padY);
+      const dir = (widget.scrollDir === 'right') ? 1 : -1;
+      const gap = 16;
+      const span = w + textW + gap; // full travel: from one edge to fully past the other
+      const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const base = state.animBase || 0;
+      const dist = (( (now - base) * speed / 1000) % span + span) % span;
+      // left: start at right edge (x+w), move to left until fully out (x-textW)
+      // right: start at left edge (x-textW), move to right until fully out (x+w)
+      const xPos = dir === -1 ? (x + w - dist) : (x - textW + dist);
+      // draw twice for seamless loop when text is wider than widget
+      ctx.fillText(label, xPos, y + padY);
+      if (textW > w) {
+        const xPos2 = dir === -1 ? (xPos + span) : (xPos - span);
+        ctx.fillText(label, xPos2, y + padY);
+      }
     } else {
       ctx.fillText(label, x + padX, y + padY);
     }
@@ -875,6 +885,7 @@ function renderInspector() {
     html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="invert"' + (widget.invert ? ' checked' : '') + '> Invert background</label>';
     html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="bg"' + (widget.bg ? ' checked' : '') + '> Solid text background</label>';
     html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-prop="scroll"' + (widget.scroll ? ' checked' : '') + '> Running text (scroll)</label>';
+    html += fieldHtml('Scroll direction', '<select data-prop="scrollDir"><option value="left"' + ((widget.scrollDir||'left')==='left'?' selected':'') + '>To left (from right edge)</option><option value="right"' + (widget.scrollDir==='right'?' selected':'') + '>To right (from left edge)</option></select>');
     html += fieldHtml('Scroll speed (px/s)', '<input type="number" data-prop="scrollSpeed" min="5" max="200" value="' + (Number(widget.scrollSpeed) || 30) + '">');
   }
   if (widget.type === 'button' || widget.type === 'indicator') {
@@ -906,6 +917,7 @@ function renderInspector() {
       if (input.type === 'number' || input.type === 'range' || key === 'size' || key === 'value' || key === 'scrollSpeed') value = Number(value);
       if (input.type === 'checkbox') value = input.checked;
       widget[key] = value;
+      if (key === 'scroll' && value) state.animBase = Date.now();
       if (state.rt[widget.id]) delete state.rt[widget.id][key];
       if (key === 'value') {
         const label = $('value-label');
@@ -1139,7 +1151,7 @@ function fld(it, b) {
   const ty = it[0], key = it[1], val = b.a && key in b.a ? b.a[key] : it[2];
   const sel = (arr) => '<select data-f="' + key + '">' + arr.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
   if (ty === 'o') return sel(['>', '<', '=', '≠', '≥', '≤'].map((x) => [x, x]));
-  if (ty === 'p') return sel([['value', 'value'], ['text', 'text'], ['visible', 'visible'], ['x', 'x'], ['y', 'y'], ['w', 'width'], ['h', 'height'], ['scroll', 'scroll (0/1)'], ['scrollSpeed', 'scroll speed']]);
+  if (ty === 'p') return sel([['value', 'value'], ['text', 'text'], ['visible', 'visible'], ['x', 'x'], ['y', 'y'], ['w', 'width'], ['h', 'height'], ['scroll', 'scroll (0/1)'], ['scrollSpeed', 'scroll speed'], ['scrollDir', 'scroll dir (left/right)']]);
   if (ty === 'w') return sel([['', '(pick widget)']].concat(state.widgets.map((w) => {
     const typeName = TYPES[w.type] ? TYPES[w.type].name : w.type;
     const label = (w.label || '').trim();
@@ -1368,6 +1380,7 @@ function setWidget(id, prop, raw) {
   else if (prop === 'visible') o.visible = !!Number(v);
   else if (prop === 'scroll') { o.scroll = !!Number(v); }
   else if (prop === 'scrollSpeed') o.scrollSpeed = Math.max(5, Number(v) || 30);
+  else if (prop === 'scrollDir') o.scrollDir = (String(v) === 'right' || Number(v) === 1) ? 'right' : 'left';
   else if (prop === 'x' || prop === 'y' || prop === 'w' || prop === 'h') {
     const n = Math.round(Number(v) || 0);
     if (prop === 'x') o.x = clamp(n, -w.w + 1, state.w - 1);
@@ -2416,6 +2429,9 @@ window.addEventListener('keydown', (e) => {
 
 /* ── Start ──────────────────────────────────────────────────────────────── */
 (function start() {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
   let savedId = '';
   try { savedId = localStorage.getItem('oled_device_id') || ''; } catch (error) {}
   state.deviceId = /^[a-z0-9][a-z0-9-]{5,23}$/.test(savedId) ? savedId : newDeviceId();
