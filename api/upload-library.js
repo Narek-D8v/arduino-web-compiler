@@ -2,6 +2,8 @@ const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const REPO_BRANCH = process.env.GITHUB_BRANCH || 'main';
 const MAX_ZIP_BYTES = 12 * 1024 * 1024;
+const MAX_LIBRARIES = 60;
+const MAX_LIBRARY_BYTES = 40 * 1024 * 1024;
 
 function setCors(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -21,6 +23,19 @@ function cleanZipName(filename) {
         .replace(/^\.+/, '')
         .slice(0, 80);
     return /\.zip$/i.test(clean) ? clean : '';
+}
+
+async function listLibraries(headers) {
+    const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/libraries?ref=${encodeURIComponent(REPO_BRANCH)}`;
+    const response = await fetch(url, { headers });
+    if (response.status === 404) return [];
+    if (!response.ok) {
+        const error = new Error(`GitHub API error: ${response.status}`);
+        error.status = response.status;
+        throw error;
+    }
+    const data = await response.json();
+    return Array.isArray(data) ? data.filter((item) => item.type === 'file') : [];
 }
 
 module.exports = async (req, res) => {
@@ -71,6 +86,25 @@ module.exports = async (req, res) => {
         if (checkRes.status === 200) {
             const existing = await checkRes.json();
             sha = existing.sha;
+        }
+
+        if (!sha) {
+            const existingLibraries = await listLibraries(headers);
+            const usedBytes = existingLibraries.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+
+            if (existingLibraries.length + 1 > MAX_LIBRARIES) {
+                return res.status(413).json({
+                    success: false,
+                    error: `Library storage is full: ${existingLibraries.length} of ${MAX_LIBRARIES} files. Remove old libraries before uploading new ones.`
+                });
+            }
+
+            if (usedBytes + buffer.length > MAX_LIBRARY_BYTES) {
+                return res.status(413).json({
+                    success: false,
+                    error: `Library storage is full: ${Math.round(usedBytes / 1048576)} MB of ${Math.round(MAX_LIBRARY_BYTES / 1048576)} MB used. Remove old libraries before uploading new ones.`
+                });
+            }
         }
 
         const body = {

@@ -6,6 +6,7 @@ const ALLOWED_BOARDS = new Set(['uno', 'nano', 'mega', 'esp32', 'esp32-s3', 'esp
 const MAX_CODE_BYTES = 1000000;
 const MAX_FILE_BYTES = 1000000;
 const MAX_FILES = 40;
+const MAX_PENDING_REQUESTS = 200;
 
 function setCors(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -163,6 +164,20 @@ module.exports = async (req, res) => {
             'Content-Type': 'application/json',
             'User-Agent': 'Arduino-Web-Compiler'
         };
+
+        const pendingResponse = await fetch(
+            `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/.compile-requests?ref=${encodeURIComponent(REPO_BRANCH)}`,
+            { headers }
+        );
+        if (pendingResponse.status === 200) {
+            const pending = await pendingResponse.json();
+            if (Array.isArray(pending) && pending.length >= MAX_PENDING_REQUESTS) {
+                return res.status(429).json({
+                    success: false,
+                    error: 'Too many pending builds. Please try again in a few minutes.'
+                });
+            }
+        }
 
         await githubJson(
             `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${requestPath}`,

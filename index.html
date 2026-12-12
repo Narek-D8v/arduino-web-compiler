@@ -206,6 +206,7 @@ esp-web-install-button [slot=activate]{
   color:#fff;font-weight:700;font-size:14px;cursor:pointer;transition:.15s;
 }
 esp-web-install-button [slot=activate]:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(33,150,243,.3)}
+esp-web-install-button [slot=activate]:disabled{opacity:.45;filter:grayscale(.5);cursor:not-allowed;transform:none;box-shadow:none}
 
 /* Build progress */
 #build-progress{display:none}
@@ -415,6 +416,7 @@ esp-web-install-button [slot=activate]:hover{transform:translateY(-1px);box-shad
     </optgroup>
   </select>
   <button class="tb-btn ghost" onclick="openLibs()">📦 Libraries</button>
+  <a class="tb-btn ghost" href="/oled.html" style="text-decoration:none;display:inline-flex;align-items:center;height:28px">🖥 OLED</a>
   <button class="tb-btn ghost" onclick="formatCode()" title="Ctrl+Shift+F">✨ Format</button>
   <button class="tb-btn ghost" onclick="showEditorSettings()">⚙ Settings</button>
   <button class="tb-btn ghost" onclick="shareProject()">Share</button>
@@ -5426,6 +5428,8 @@ window.addEventListener('load', updateVisitorCount);
   </span>
   <span>Total visitors: <strong id="visitor-count">…</strong></span>
 </footer>
+
+
 
 </body>
 </html>

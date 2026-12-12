@@ -98,6 +98,60 @@ Build Progress panel / Problems panel
 └── site.webmanifest
 ```
 
+## Storage Limits
+
+Two folders grow when people use the site. Both now have hard limits:
+
+- `.compile-requests/` keeps the **newest 50** request files. The compile workflow removes the request file after each build and deletes the older ones in the same commit. `/api/compile` refuses new builds while **200** requests are pending.
+- `libraries/` stops at **60 ZIP files** or **40 MB** in total. `/api/upload-library` returns `413` after that.
+
+`cleanup-storage.sh` cleans a local copy: it keeps the newest 50 requests and removes duplicate ZIP files (`bash cleanup-storage.sh`).
+
+## OLED Studio
+
+`oled.html` is a separate page — the OLED editor. The **🖥 OLED** button in the toolbar opens it. Edit here, not in a popup.
+
+What the page has:
+
+- toolbar with the device ID, connection state, brightness and update-rate sliders, zoom, snap and screen colour;
+- screen editor: click a widget to select it, drag it to move it, drag a corner to resize, click a button or LED to press it;
+- widgets: text, button, slider, LED, progress bar, box, line and image;
+- image import: the page converts the picture to the 1-bit bitmap of the selected display;
+- blocks tab: Scratch-like blocks (wait, forever, repeat, if, wait until, set/change variable, set pin, set widget, hide/show all, log);
+- scenarios: each one has a name and a start condition — Run button, a screen button, device connect, or repeat until Stop;
+- undo / redo, duplicate and align tools;
+- exports: scene JSON, screen PNG, and a C array for `drawBitmap`;
+- Save, Export and Import of scenes as JSON; scenes are also saved in the browser automatically;
+- Device setup drawer: board, display, broker, firmware build and Web Serial flash. Wi-Fi is entered on the board itself.
+
+Every frame you see is converted to a 128×64 (or 128×32) 1-bit image and sent to the device. The firmware draws that image, so the device shows exactly the editor canvas.
+
+How it works:
+
+1. The page calls `/api/oled-build` from the Device setup drawer with the device ID, board, display and broker host. No Wi-Fi data is sent. The API starts the `oled_build` GitHub Actions event.
+2. `.github/workflows/oled.yml` writes `firmware/oled/credentials.h`, compiles `firmware/oled/oled.ino`, and pushes the binary and manifest to the `oled-builds` branch.
+3. The page waits for `meta.json` and gives the manifest to the flash button.
+4. After boot the ESP32 connects to an MQTT broker and listens on `oled/<device id>/cmd`. The page publishes commands and subscribes to `oled/<device id>/status`.
+
+Wiring for ESP32 DevKit: VCC → 3V3, GND → GND, SDA → GPIO21, SCL → GPIO22. The I2C address is usually `0x3C`.
+
+The default broker is the public `broker.emqx.io` (device port `8883`, browser URL `wss://broker.emqx.io:8084/mqtt`). It needs no account. It is **not private**: anyone who knows the device ID can send commands to that screen. Set your own broker in the Advanced block if you need privacy.
+
+The device ID is the topic name. If you change it, build and flash the firmware again.
+
+### Wi-Fi and passwords
+
+No password is compiled into the firmware.
+
+- On the first boot the board starts an open hotspot `OLED-<device id>`.
+- Open `http://192.168.4.1` on a phone or laptop and enter the Wi-Fi name and password.
+- The values are saved in the board flash (NVS) and never leave the board.
+- The broker login is optional and goes in the same setup page.
+
+The firmware image in the `oled-builds` branch contains only the device ID, the broker host and port, and the OLED model. You can read it with `strings firmware.bin` and find no secrets.
+
+To change the Wi-Fi later, join the hotspot again: the board starts it when it cannot connect. The firmware also accepts `{"t":"wifi","ssid":"...","pass":"..."}` on the device topic, but that password would travel through the public broker, so the page does not use it.
+
 ## Deployment
 
 This project should be deployed on **Vercel**, not GitHub Pages.

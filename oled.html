@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OLED Studio — Arduino Cloud IDE</title>
+<meta name="theme-color" content="#07090f">
+<link rel="icon" href="/favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>
+<style>
+@font-face{font-family:'OLEDFont';src:url('/arial.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg0:#07090f;--bg1:#0d1117;--bg2:#161b27;--bg3:#1e2535;--border:#252d3d;
+  --green:#00e676;--blue:#2196f3;--red:#f44336;--amber:#ff9800;--violet:#7c3aed;
+  --text:#e2e8f0;--muted:#64748b;--mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg0);color:var(--text);font-family:'Inter',sans-serif;font-size:13px;overflow:hidden}
+button,input,select,textarea{font-family:inherit;font-size:12px}
+input,select,textarea{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
+input[type=range]{padding:0;border:none;background:none;accent-color:var(--green);height:16px;cursor:pointer}
+input[type=checkbox]{width:auto;accent-color:var(--green)}
+
+/* ── Toolbar ── */
+#topbar{display:flex;align-items:center;gap:8px 12px;padding:8px 14px;background:var(--bg1);border-bottom:1px solid var(--border);flex:none;flex-wrap:wrap}
+#tb-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1 1 720px;min-width:0}
+#tb-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.brand{font-weight:700;font-size:14px;color:var(--green);white-space:nowrap;margin-right:4px}
+.sep{width:1px;height:26px;background:var(--border);margin:0 4px}
+.btn{padding:6px 10px;border-radius:7px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-weight:600;cursor:pointer;white-space:nowrap;display:inline-block;text-decoration:none;text-align:center}
+.btn:hover:not(:disabled){border-color:var(--muted)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#04120a}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{padding:5px 9px;font-size:11px}
+#device-id{width:100px}
+.status{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap;min-width:96px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 8px rgba(0,230,118,.8)}
+.dot.wait{background:var(--amber)}
+.tb-range{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}
+.tb-range input[type=range]{width:66px}
+.tb-range b{color:var(--text);font-family:var(--mono);font-weight:700;min-width:26px;text-align:right}
+.spacer{flex:1}
+
+/* ── Layout ── */
+#workspace{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr) 260px;min-height:0}
+aside{background:var(--bg1);overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#left{border-right:1px solid var(--border)}
+#right{border-left:1px solid var(--border)}
+.panel-title{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.panel-title:first-child{margin-top:0}
+.row{display:flex;gap:6px}
+.row>*{flex:1;min-width:0}
+
+/* widget list */
+#widget-list{display:flex;flex-direction:column;gap:3px;flex:0 1 auto;min-height:56px;max-height:48%;overflow-y:auto;padding-right:2px}
+.w-item{flex:none}
+.add-grid{flex:none}
+#left>.hint{flex:none}
+.w-item{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:6px;border:1px solid transparent;cursor:pointer;font-size:12px}
+.w-item:hover{background:var(--bg2)}
+.w-item.active{background:rgba(33,150,243,.15);border-color:rgba(33,150,243,.4)}
+.w-item .ico{width:16px;text-align:center;flex:none}
+.w-item .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-item .eye{opacity:.5;font-size:11px;background:none;border:none;color:var(--text);cursor:pointer;padding:0 2px}
+.w-item .eye.on{opacity:1;color:var(--green)}
+.add-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.add-grid button{padding:6px 4px;border-radius:6px;border:1px dashed var(--border);background:none;color:var(--muted);cursor:pointer;font-size:11px}
+.add-grid button:hover{border-color:var(--green);color:var(--green)}
+
+/* center */
+#center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;min-width:0;overflow:auto;background:radial-gradient(circle at 50% 35%,#101624 0%,#07090f 70%)}
+#screen-wrap{background:#000;border:2px solid #1a2434;border-radius:10px;padding:10px;box-shadow:0 0 0 1px #0a0f18,0 18px 50px rgba(0,0,0,.65),0 0 40px rgba(0,230,118,.06)}
+#screen{display:block;image-rendering:pixelated;width:512px;max-width:100%;background:#000;cursor:crosshair;touch-action:none}
+.screen-meta{display:flex;gap:16px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.quick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.quick label{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer}
+
+/* right inspector */
+#inspector{display:flex;flex-direction:column;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.field input,.field select{font-size:12px;text-transform:none;letter-spacing:0;font-weight:400}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hint{font-size:11px;color:var(--muted);line-height:1.5;text-transform:none;letter-spacing:0;font-weight:400}
+
+/* scenarios */
+#step-list{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow-y:auto}
+.step{display:flex;align-items:center;gap:6px;padding:5px 7px;border-radius:6px;background:var(--bg2);font-size:11px;font-family:var(--mono)}
+.step .st{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:11px}
+.step button:hover{color:var(--red)}
+#step-form{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--border);padding-top:8px}
+#step-form .row>*{flex:1}
+
+/* footer log */
+#log{flex:none;height:104px;overflow-y:auto;background:#05070b;border-top:1px solid var(--border);padding:8px 14px;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:pre-wrap}
+
+/* device drawer */
+#drawer{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:none;justify-content:flex-end}
+#drawer.open{display:flex}
+#drawer-box{width:min(420px,96vw);height:100%;background:var(--bg1);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+#drawer-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);flex:none}
+#drawer-head h2{font-size:15px}
+#drawer-head button{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer}
+#drawer-body{padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+#drawer-body .field{font-size:10px}
+esp-web-install-button{display:block}
+esp-web-install-button [slot=activate]{display:block;width:100%;padding:10px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--blue),var(--violet));color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+esp-web-install-button [slot=activate]:disabled{opacity:.45;filter:grayscale(.5);cursor:not-allowed}
+#download-link{display:none}
+details.adv{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--bg2)}
+details.adv summary{cursor:pointer;font-size:11px;color:var(--muted);font-weight:600}
+
+@media(max-width:1100px){
+  #workspace{grid-template-columns:200px minmax(0,1fr)}
+  #left{max-height:none}
+}
+@media(max-width:820px){
+  #workspace{grid-template-columns:1fr;grid-template-rows:196px minmax(260px,1.1fr) minmax(260px,1fr)}
+  #left{border-right:none;border-bottom:1px solid var(--border);max-height:196px;display:block;overflow-y:auto}
+  #left>.hint{display:none}
+  #widget-list{max-height:84px;flex:none}
+  .add-grid{margin-top:6px;grid-template-columns:repeat(4,1fr)}
+  #screen{width:100%}
+}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+/* ── Editor upgrade ── */
+#center{align-items:flex-start;justify-content:flex-start;background:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/16px 16px,radial-gradient(circle at 50% 35%,#101624 0%,#07090f 70%)}
+#center>*{flex:none;margin-left:auto;margin-right:auto}
+#center>:first-child{margin-top:auto}#center>:last-child{margin-bottom:auto}
+#screen{max-width:none}
+#stage{position:relative;line-height:0;user-select:none;touch-action:none}
+#gridov{position:absolute;inset:0;display:none;pointer-events:none;background-image:linear-gradient(to right,rgba(255,255,255,.15) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.15) 1px,transparent 1px)}
+#sel{position:absolute;display:none;pointer-events:none;outline:1px dashed var(--green);outline-offset:1px}
+#sel.locked{outline-color:var(--amber)}#sel.locked i{display:none}
+#sel i{position:absolute;width:9px;height:9px;margin:-4px;background:var(--green);border:1px solid #04120a;border-radius:2px;pointer-events:auto}
+#sel i[data-h=nw]{left:0;top:0;cursor:nwse-resize}#sel i[data-h=n]{left:50%;top:0;cursor:ns-resize}
+#sel i[data-h=ne]{left:100%;top:0;cursor:nesw-resize}#sel i[data-h=e]{left:100%;top:50%;cursor:ew-resize}
+#sel i[data-h=se]{left:100%;top:100%;cursor:nwse-resize}#sel i[data-h=s]{left:50%;top:100%;cursor:ns-resize}
+#sel i[data-h=sw]{left:0;top:100%;cursor:nesw-resize}#sel i[data-h=w]{left:0;top:50%;cursor:ew-resize}
+#sel-info{color:var(--green)}
+#topbar select{width:auto;padding:5px 5px;font-size:11px}
+#topbar .btn{padding:6px 10px}
+#tb-actions .btn{padding:5px 8px}
+.btn.ib{width:30px;padding:5px 0;font-size:14px;line-height:1}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tools .btn{padding:5px 0;font-size:13px}
+aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
+.w-item .lk{background:none;border:none;cursor:pointer;opacity:.35;font-size:11px;color:var(--text);padding:0 2px}
+.w-item .lk.on{opacity:1}
+.w-item.hid .nm{opacity:.4;text-decoration:line-through}
+
+/* ── Blocks dock ── */
+#gridov,#sel{z-index:2}
+#screen{image-rendering:pixelated}
+#dock{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg1);border-left:1px solid var(--border)}
+#tabs{display:flex;align-items:center;gap:2px;padding:0 10px;height:34px;flex:none;border-bottom:1px solid var(--border)}
+#tabs button{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:8px 12px;font-weight:600;cursor:pointer}
+#tabs button.on{color:var(--text);border-color:var(--green)}
+#vars-view{font:11px var(--mono);color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
+.pane{display:none;flex:1;min-height:0}.pane.on{display:flex}
+#palette{width:150px;flex:none;overflow-y:auto;padding:8px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:4px}
+#palette h4{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text);margin-top:8px;border-left:4px solid var(--c);padding-left:6px}
+
+#scripts{flex:1;display:flex;flex-direction:column;min-width:0}
+#scbar{display:flex;flex-direction:column;gap:6px;padding:7px 10px;border-bottom:1px solid var(--border)}
+#scbar .sc-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#scbar select{width:auto;max-width:190px}
+#scbar #scenario-name{width:130px}
+#scbar #scenario-select{width:120px}
+#scbar .btn{padding:5px 9px}
+#script{position:relative;flex:1;overflow:auto;padding:12px 12px 48px;background:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/16px 16px,var(--bg0)}
+/* Scratch-like block shapes */
+.ctl{--c:#ffab19}.var{--c:#ff8c1a}.hw{--c:#4cbf56}.scr{--c:#4c97ff}
+.blk{position:relative;width:max-content;max-width:calc(100% + 40px);margin:0 0 7px;background:var(--c);border-radius:7px;
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
+.blk::before{content:'';position:absolute;left:13px;top:-1px;width:24px;height:5px;background:var(--bg0);border-radius:0 0 5px 5px;z-index:2}
+.blk::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px;z-index:1}
+.blk.c-body::before,.blk.c-body::after{display:none}
+.bfoot{position:relative;height:13px;background:var(--c);border-radius:7px}
+.bfoot::before{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
+.pi{position:relative;margin:0 0 9px;padding:9px 11px;background:var(--c);border-radius:7px;color:#fff;font-weight:600;font-size:12px;cursor:grab;letter-spacing:.1px;
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
+.pi::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
+.pi:hover{filter:brightness(1.1)}
+.pi:active{cursor:grabbing}
+.hat{--c:#3fa045;position:relative;width:fit-content;min-width:220px;margin-bottom:7px;padding:12px 14px 9px;background:var(--c);border-radius:22px 22px 7px 7px;color:#fff;font-weight:700;font-size:12px;
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
+.hat::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
+.bh{position:relative;display:flex;align-items:center;flex-wrap:nowrap;gap:5px;padding:8px 24px 8px 11px;color:#fff;font-weight:600;font-size:12px;line-height:1.4;white-space:nowrap;cursor:grab}
+.bh input,.bh select{width:auto;height:24px;min-width:30px;padding:0 9px;border:none;border-radius:12px;background:#fff;color:#1a1f2b;font-family:inherit;font-size:12px;font-weight:600;text-shadow:none;box-shadow:inset 0 2px 0 rgba(0,0,0,.14)}
+.bh select{border-radius:6px;padding:0 6px;font-weight:600}
+.sl-s{border-radius:6px!important}.sl-v{border-radius:12px}
+.bh input[data-f=v]{min-width:56px}
+.bx{position:absolute;right:4px;top:6px;width:18px;height:18px;line-height:1;background:none;border:none;border-radius:4px;color:rgba(255,255,255,.75);cursor:pointer;font-size:11px;padding:0}
+.bx:hover{background:rgba(0,0,0,.18);color:#fff}
+.bb{padding:5px 6px;border-left:16px solid var(--c);border-radius:0 0 0 7px;background:var(--bg0);min-height:26px}
+.bb>.blk:last-child{margin-bottom:0}
+.cap{height:0}
+#dropbar{position:absolute;display:none;height:4px;border-radius:2px;background:#fff;box-shadow:0 0 10px #fff;pointer-events:none;z-index:5}
+#pane-hw{flex-direction:column;padding:10px 14px;overflow:auto}
+.io{display:grid;grid-template-columns:1fr 1.3fr .9fr .8fr 30px;gap:6px;margin-bottom:6px}
+.io.dup input,.io.dup select{border-color:var(--red)}
+#pane-log #log{flex:1;height:auto}
+/* ── Layout v3 ── */
+#mid{display:flex;flex-direction:column;min-width:0;min-height:0}
+#mid #center{flex:1;min-height:0}
+#props{flex:none;max-height:46%;overflow:auto;background:var(--bg1);border-top:1px solid var(--border)}
+#props-head{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#props-name{color:var(--green);letter-spacing:0;text-transform:none;font:11px var(--mono)}
+#props-head button{margin-left:auto}
+#props.min #inspector{display:none}
+#inspector{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;padding:0 12px 10px}
+#inspector .field{width:128px}
+#inspector .grid2{display:flex;gap:6px}#inspector .grid2 .field{width:62px}
+#inspector .panel-title{display:none}
+#inspector .tools{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto}#inspector .tools .btn{width:30px}
+.rz{display:none;background:var(--border);cursor:col-resize;touch-action:none}.rz:hover,.rz.drag{background:var(--green)}
+@media(min-width:1101px){#workspace{grid-template-columns:var(--dw,minmax(520px,38vw)) 5px minmax(0,1fr) 5px var(--lw,230px)}.rz{display:block}#dock{order:1;border:none}#rz1{order:2}#mid{order:3}#rz2{order:4}#left{order:5;border:none}}
+@media(max-width:1100px){#workspace{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 340px}#dock{grid-column:1/-1;border-left:none;border-top:1px solid var(--border)}}
+@media(max-width:820px){#workspace{grid-template-columns:1fr;grid-template-rows:196px minmax(260px,1.1fr) minmax(260px,1fr)}}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+ <div id="tb-tools">
+  <span class="brand">🖥 OLED Studio</span>
+  <input id="device-id" title="Device ID" spellcheck="false">
+  <button class="btn" id="connect-btn">Connect</button>
+  <span class="status"><i class="dot" id="dot"></i><span id="status-text">Offline</span></span>
+  <div class="sep"></div>
+  <label class="tb-range">☀ <input type="range" id="brightness" min="0" max="255" value="255"><b id="brightness-val">255</b></label>
+  <label class="tb-range">⏱ <input type="range" id="fps" min="1" max="15" value="8"><b id="fps-val">8</b></label>
+  <div class="sep"></div>
+  <button class="btn sm ib" id="undo-btn" title="Undo (Ctrl+Z)">↶</button>
+  <button class="btn sm ib" id="redo-btn" title="Redo (Ctrl+Y)">↷</button>
+  <div class="sep"></div>
+  <select id="display-model" title="Display"><option value="ssd1306-128x64">SSD1306 128×64</option><option value="ssd1306-128x32">SSD1306 128×32</option><option value="sh1106-128x64">SH1106 128×64</option></select>
+  <select id="zoom" title="Zoom"><option value="2">200%</option><option value="3">300%</option><option value="4">400%</option><option value="5">500%</option><option value="6">600%</option><option value="8">800%</option><option value="fit">Fit</option></select>
+  <select id="snap" title="Snap to grid"><option value="1">Snap: off</option><option value="2">Snap: 2px</option><option value="4">Snap: 4px</option><option value="8">Snap: 8px</option></select>
+  <select id="oled-color" title="Screen colour"><option value="white">White</option><option value="blue">Blue</option><option value="amber">Amber</option><option value="green">Green</option></select>
+ </div>
+ <div id="tb-actions">
+  <button class="btn sm" id="save-btn">Save</button>
+  <button class="btn sm" id="export-btn" title="Export scene as JSON">JSON</button>
+  <button class="btn sm" id="png-btn" title="Export screen as PNG">PNG</button>
+  <button class="btn sm" id="h-btn" title="Export frame as C array for Adafruit_GFX">.h</button>
+  <button class="btn sm" id="import-btn">Import</button>
+  <button class="btn sm primary" id="drawer-btn">Device setup</button>
+  <a class="btn sm" href="/">← IDE</a>
+ </div>
+</header>
+
+<div id="workspace">
+  <div class="rz" id="rz1" title="Drag to resize"></div><div class="rz" id="rz2" title="Drag to resize"></div>
+  <aside id="left">
+    <div class="panel-title">Widgets</div>
+    <div id="widget-list"></div>
+    <div class="add-grid">
+      <button data-add="text">+ Text</button>
+      <button data-add="button">+ Button</button>
+      <button data-add="slider">+ Slider</button>
+      <button data-add="indicator">+ LED</button>
+      <button data-add="progress">+ Bar</button>
+      <button data-add="box">+ Box</button>
+      <button data-add="line">+ Line</button>
+      <button data-add="image">+ Image</button>
+    </div>
+    <p class="hint" style="margin-top:auto">Arrows move (Shift ×8) · Del delete · Ctrl+D duplicate · Ctrl+Z / Y undo / redo · Ctrl+S save · double-click edits the label</p>
+
+    </aside>
+
+  <div id="mid"><section id="center">
+    <div id="screen-wrap"><div id="stage"><canvas id="screen" width="128" height="64"></canvas><div id="gridov"></div><div id="sel"><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div></div>
+    <div class="screen-meta">
+      <span id="screen-size">128×64</span>
+      <span id="send-state">not sent</span>
+      <span id="cursor-pos">—</span>
+      <span id="sel-info"></span>
+    </div>
+    <div class="quick">
+      <button class="btn" id="send-btn">↑ Send frame</button>
+      <button class="btn" id="clear-btn">Clear screen</button>
+      <label><input type="checkbox" id="live" checked> Live sync</label>
+      <label><input type="checkbox" id="grid"> Grid</label>
+    </div>
+  </section>
+
+  <div id="props" style="display:none"><div id="props-head">Properties <span id="props-name"></span><button class="btn sm ib" id="props-min" title="Collapse / expand">▾</button></div><div id="inspector"></div></div>
+  </div>
+  <section id="dock">
+  <nav id="tabs"><button data-tab="blocks" class="on">🧩 Blocks</button><button data-tab="hw">🔌 Hardware</button><button data-tab="log">📜 Log</button><span class="spacer"></span><span id="vars-view" title="Live variables"></span></nav>
+  <div id="pane-blocks" class="pane on">
+    <div id="palette"></div>
+    <div id="scripts">
+      <div id="scbar">
+        <div class="sc-row">
+          <select id="scenario-select" title="Scenario"></select>
+          <input id="scenario-name" placeholder="Scenario name" title="Scenario name">
+          <select id="scenario-trigger" title="When does this scenario start?">
+            <option value="run">▶ starts on Run</option>
+            <option value="button">▶ starts on screen button</option>
+            <option value="connect">▶ starts on connect</option>
+            <option value="loop">▶ repeats forever</option>
+          </select>
+          <select id="scenario-button" title="Which screen button starts it" style="display:none"></select>
+        </div>
+        <div class="sc-row">
+          <button class="btn sm" id="new-scenario">+ New</button>
+          <button class="btn sm" id="dup-scenario">Copy</button>
+          <button class="btn sm" id="del-scenario">Delete</button>
+          <span class="spacer"></span>
+          <button class="btn sm green" id="run-scenario">▶ Run</button>
+          <button class="btn sm" id="stop-scenario">■ Stop</button>
+          <button class="btn sm" id="reset-rt" title="Clear values set by blocks and restore the design">⟲ Reset</button>
+        </div>
+      </div>
+      <div id="script" data-l=""></div>
+    </div>
+  </div>
+  <div id="pane-hw" class="pane">
+    <div id="io-list"></div>
+    <div><button class="btn sm" id="add-io">+ Add pin / sensor</button></div>
+    <p class="hint" style="margin-top:8px">Each row becomes a variable you can use in blocks and bind to widgets (Properties → Bound variable, or {name} inside text). GPIO21/22 are reserved for the OLED (I²C). Analog input is limited to ADC1 pins because ADC2 stops working while Wi-Fi is on. Outputs are sent to the board as <b>{t:'pin',n,v}</b> on oled/&lt;id&gt;/cmd; inputs are read from <b>{io:{name:value}}</b> on oled/&lt;id&gt;/status. The firmware has to implement this protocol; until then, type a test value in the right column.</p>
+  </div>
+  <div id="pane-log" class="pane"><div id="log"></div></div>
+</section>
+</div>
+
+
+<datalist id="vars"></datalist>
+
+<div id="drawer">
+  <div id="drawer-box">
+    <div id="drawer-head">
+      <h2>Device setup</h2>
+      <button id="drawer-close">✕</button>
+    </div>
+    <div id="drawer-body">
+      <div class="field">ESP32 board
+        <select id="board">
+          <option value="esp32">ESP32 DevKit</option>
+          <option value="esp32-s3">ESP32-S3</option>
+          <option value="esp32-c3">ESP32-C3</option>
+        </select>
+      </div>
+      <p class="hint"><b>Wi-Fi is set on the board, not on this page.</b> After flashing, the board starts an open hotspot named <b>OLED-&lt;device id&gt;</b>. Join it and open <b>http://192.168.4.1</b> to enter the Wi-Fi name and password. The password stays on the board and is never sent to the site or to GitHub.</p>
+      <button class="btn primary" id="build-btn">🔨 Build firmware</button>
+      <esp-web-install-button id="flash-btn" manifest="">
+        <button slot="activate" id="flash-slot" disabled>⚡ Flash ESP32</button>
+        <span slot="unsupported" class="hint" style="color:var(--red)">Web Serial needs Chrome or Edge on desktop</span>
+      </esp-web-install-button>
+      <a id="download-link" class="btn" href="#" download>⬇ Download firmware</a>
+      <details class="adv">
+        <summary>Advanced: MQTT broker</summary>
+        <div class="field" style="margin-top:8px">Host <input id="mqtt-host" value="broker.emqx.io"></div>
+        <div class="field" style="margin-top:8px">Device port <input id="mqtt-port" type="number" value="8883"></div>
+        <div class="field" style="margin-top:8px">Browser WebSocket URL <input id="mqtt-wss" value="wss://broker.emqx.io:8084/mqtt"></div>
+        <div class="field" style="margin-top:8px">Browser login user (optional) <input id="mqtt-user"></div>
+        <div class="field" style="margin-top:8px">Browser login password (optional) <input id="mqtt-pass" type="password"></div>
+        <p class="hint" style="margin-top:8px">These two inputs stay in this browser. The board reads its own broker login from its setup page.</p>
+      </details>
+      <p class="hint">Wiring: VCC → 3V3, GND → GND, SDA → GPIO21, SCL → GPIO22. The default broker is public. Anyone who knows the device ID can send frames to that screen.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── State ──────────────────────────────────────────────────────────────── */
+const DISPLAYS = {
+  'ssd1306-128x64': { w: 128, h: 64 },
+  'ssd1306-128x32': { w: 128, h: 32 },
+  'sh1106-128x64': { w: 128, h: 64 }
+};
+const TYPES = {
+  text: { ico: 'T', name: 'Text', w: 80, h: 12 },
+  button: { ico: '▭', name: 'Button', w: 52, h: 14 },
+  slider: { ico: '≡', name: 'Slider', w: 52, h: 10 },
+  indicator: { ico: '●', name: 'LED', w: 10, h: 10 },
+  progress: { ico: '▮', name: 'Bar', w: 70, h: 9 },
+  box: { ico: '□', name: 'Box', w: 40, h: 20 },
+  line: { ico: '—', name: 'Line', w: 60, h: 1 },
+  image: { ico: '🖼', name: 'Image', w: 64, h: 32 }
+};
+
+const state = {
+  widgets: [],
+  scenarios: [],
+  scenarioIndex: 0,
+  selected: null,
+  display: 'ssd1306-128x64',
+  w: 128,
+  h: 64,
+  fps: 8,
+  live: true,
+  grid: false,
+  client: null,
+  connectedId: '',
+  online: false,
+  sendTimer: 0,
+  running: false,
+  runToken: 0,
+  drag: null,
+  lastSent: 0,
+  brightnessTimer: 0,
+  buildTimer: 0,
+  deviceId: ''
+};
+
+/* ── Helpers ────────────────────────────────────────────────────────────── */
+const $ = (id) => document.getElementById(id);
+const log = (message) => {
+  const box = $('log');
+  const line = '[' + new Date().toLocaleTimeString() + '] ' + message;
+  box.textContent = (line + '\n' + box.textContent).split('\n').slice(0, 200).join('\n');
+};
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const COLORS = { white: [235, 242, 255], blue: [90, 200, 255], amber: [255, 176, 0], green: [90, 255, 140] };
+Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {} });
+const off = document.createElement('canvas');
+off.getContext('2d', { willReadFrequently: true });
+const stage = $('stage'), selBox = $('sel');
+const cur = () => state.widgets.find((w) => w.id === state.selected) || null;
+let hist = [], hi = -1, histTimer = 0;
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const uid = (prefix) => prefix + Math.random().toString(36).slice(2, 7);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function displaySize(model) {
+  const info = DISPLAYS[model] || DISPLAYS['ssd1306-128x64'];
+  return info;
+}
+function newDeviceId() {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = 'oled';
+  for (let i = 0; i < 8; i++) id += alphabet[Math.floor(Math.random() * alphabet.length)];
+  return id;
+}
+
+/* ── Default scene ──────────────────────────────────────────────────────── */
+function defaultScene(w, h) {
+  return [
+    { id: uid('t'), type: 'text', x: 4, y: 4, w: w - 8, h: 12, label: 'OLED Studio', size: 2, visible: true },
+    { id: uid('t'), type: 'text', x: 4, y: 20, w: w - 8, h: 12, label: 'Ready', size: 1, visible: true },
+    { id: uid('b'), type: 'button', x: 6, y: h - 21, w: 62, h: 15, label: 'Start', value: 0, visible: true },
+    { id: uid('s'), type: 'slider', x: 74, y: h - 19, w: 44, h: 10, label: '', value: 40, visible: true },
+    { id: uid('l'), type: 'indicator', x: w - 16, y: h - 14, w: 10, h: 10, label: '', value: 1, visible: true }
+  ];
+}
+
+function defaultScenario() {
+  const button = state.widgets.find((widget) => widget.type === 'button');
+  const led = state.widgets.find((widget) => widget.type === 'indicator');
+  return {
+    name: 'Demo',
+    steps: [
+      { do: 'set', widget: button ? button.id : '', value: 1, ms: 700 },
+      { do: 'set', widget: led ? led.id : '', value: 0, ms: 400 },
+      { do: 'wait', value: 0, ms: 500 },
+      { do: 'set', widget: led ? led.id : '', value: 1, ms: 0 }
+    ]
+  };
+}
+
+/* ── Rendering ──────────────────────────────────────────────────────────── */
+const screen = $('screen');
+const ctx = screen.getContext('2d');
+
+function fontFor(size) {
+  return size >= 2 ? "700 13px 'OLEDFont', 'Arial', sans-serif" : "400 10px 'OLEDFont', 'Arial', sans-serif";
+}
+
+function drawWidgetRaw(ctx, widget) {
+  if (!widget.visible) return;
+  const x = widget.x, y = widget.y;
+  const w = Math.max(1, widget.w), h = Math.max(1, widget.h);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#fff';
+  ctx.fillStyle = '#fff';
+
+  if (widget.type === 'text') {
+    ctx.font = fontFor(widget.size || 1);
+    ctx.textBaseline = 'top';
+    if (widget.invert) {
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#000';
+    }
+    ctx.fillText(widget.label || '', x + 1, y + (widget.size >= 2 ? 1 : 1));
+    return;
+  }
+  if (widget.type === 'box') {
+    if (widget.invert) ctx.fillRect(x, y, w, h);
+    else ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    return;
+  }
+  if (widget.type === 'line') {
+    ctx.fillRect(x, y, w, Math.max(1, h));
+    return;
+  }
+  if (widget.type === 'button') {
+    if (widget.value) {
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#000';
+    } else {
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
+    ctx.font = fontFor(1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(widget.label || 'OK', x + w / 2, y + h / 2 + 1);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    return;
+  }
+  if (widget.type === 'indicator') {
+    const cx = x + w / 2, cy = y + h / 2;
+    const radius = Math.min(w, h) / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1, radius - 1), 0, Math.PI * 2);
+    ctx.stroke();
+    if (widget.value) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, radius - 3.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+  if (widget.type === 'slider') {
+    const trackY = y + Math.floor(h / 2) - 1;
+    const percent = clamp(Number(widget.value) || 0, 0, 100) / 100;
+    const filled = Math.round((w - 1) * percent);
+    ctx.fillRect(x, trackY, w, 2);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x + 1, trackY + 1, Math.max(0, filled - 2), 1);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x + clamp(filled, 0, w - 3), trackY - 3, 3, 8);
+    return;
+  }
+  if (widget.type === 'progress') {
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    const percent = clamp(Number(widget.value) || 0, 0, 100);
+    ctx.fillRect(x + 2, y + 2, Math.round((w - 4) * percent / 100), h - 4);
+    ctx.font = fontFor(1);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = percent > 45 ? '#000' : '#fff';
+    ctx.fillText(percent + '%', x + w / 2, y + h / 2 + 1);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    return;
+  }
+  if (widget.type === 'image') {
+    const bitmap = widget.bitmap;
+    if (!bitmap || !bitmap.bytes) {
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      return;
+    }
+    const stride = (bitmap.w + 7) >> 3;
+    for (let py = 0; py < bitmap.h; py++) {
+      for (let px = 0; px < bitmap.w; px++) {
+        if (bitmap.bytes[py * stride + (px >> 3)] & (1 << (px & 7))) {
+          ctx.fillRect(x + px, y + py, 1, 1);
+        }
+      }
+    }
+  }
+}
+
+const rv = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
+const fmt = (t) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in state.vars ? rv(state.vars[k]) : m));
+function drawWidget(c, w0) {
+  const w = state.rt[w0.id] ? Object.assign({}, w0, state.rt[w0.id]) : w0;
+  if (!w.visible) return;
+  const d = Object.assign({}, w, { label: fmt(w.label) });
+  if (w.bind && w.bind in state.vars) {
+    const v = Number(state.vars[w.bind]) || 0;
+    d.value = w.type === 'slider' || w.type === 'progress' ? clamp(v, 0, 100) : (v ? 1 : 0);
+  }
+  if (w.type === 'text' && d.size >= 2) { c.font = fontFor(2); if (c.measureText(d.label).width > w.w - 2) d.size = 1; }
+  c.save(); c.beginPath(); c.rect(w.x, w.y, Math.max(1, w.w), Math.max(1, w.h)); c.clip();
+  drawWidgetRaw(c, d);
+  c.restore();
+}
+function renderScene(target, chrome, scale) {
+  const showChrome = chrome !== false;
+  const s = scale || 1;
+  const context = target.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, target.width, target.height);
+  context.setTransform(s, 0, 0, s, 0, 0);
+  context.imageSmoothingEnabled = false;
+  context.fillStyle = '#000';
+  context.fillRect(0, 0, state.w, state.h);
+
+  if (showChrome && state.grid) {
+    context.fillStyle = 'rgba(255,255,255,.12)';
+    for (let gx = 0; gx < state.w; gx += 8) context.fillRect(gx, 0, 1, state.h);
+    for (let gy = 0; gy < state.h; gy += 8) context.fillRect(0, gy, state.w, 1);
+  }
+
+  for (const widget of state.widgets) drawWidget(context, widget);
+
+  if (showChrome && state.selected) {
+    const selected = state.widgets.find((item) => item.id === state.selected);
+    if (selected) {
+      context.strokeStyle = 'rgba(0,230,118,.9)';
+      context.lineWidth = 1;
+      context.setLineDash([2, 2]);
+      context.strokeRect(selected.x - 0.5, selected.y - 0.5, selected.w + 1, selected.h + 1);
+      context.setLineDash([]);
+    }
+  }
+  context.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/* Draw 4× larger, then take one 1-bit pixel per 4×4 block.
+   Thin fonts and round shapes stay even instead of breaking up. */
+const SS = 4;
+const sampleCanvas = document.createElement('canvas');
+
+function rasterize() {
+  sampleCanvas.width = state.w * SS;
+  sampleCanvas.height = state.h * SS;
+  renderScene(sampleCanvas, false, SS);
+  const src = sampleCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+  const stride = (state.w + 7) >> 3;
+  const bytes = new Uint8Array(stride * state.h);
+  const total = SS * SS;
+  for (let y = 0; y < state.h; y++) {
+    for (let x = 0; x < state.w; x++) {
+      let sum = 0;
+      for (let sy = 0; sy < SS; sy++) {
+        let i = ((y * SS + sy) * sampleCanvas.width + x * SS) * 4;
+        for (let sx = 0; sx < SS; sx++, i += 4) {
+          sum += 0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2];
+        }
+      }
+      if (sum / total > 70) bytes[y * stride + (x >> 3)] |= 1 << (x & 7);
+    }
+  }
+  return { w: state.w, h: state.h, bytes };
+}
+
+/* The screen is drawn at full zoom: one screen pixel is a small square in the
+   canvas itself, like a real OLED dot matrix. No CSS stretching, no blur. */
+function draw() {
+  const bitmap = rasterize();
+  const stride = (state.w + 7) >> 3;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cssZoom = Math.max(1, Math.round(screen.getBoundingClientRect().width / state.w) || 1);
+  const px = Math.round(cssZoom * dpr);            // device pixels per screen pixel
+  const gap = px >= 3 ? 1 : 0;
+  const dot = px - gap;
+
+  if (screen.width !== state.w * px || screen.height !== state.h * px) {
+    screen.width = state.w * px;
+    screen.height = state.h * px;
+  }
+
+  const c = COLORS[state.color] || COLORS.white;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, screen.width, screen.height);
+  ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
+  ctx.shadowColor = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0.55)';
+  ctx.shadowBlur = px >= 3 ? 2 * dpr : 0;
+
+  for (let y = 0; y < state.h; y++) {
+    const row = y * stride;
+    for (let x = 0; x < state.w; x++) {
+      if (bitmap.bytes[row + (x >> 3)] & (1 << (x & 7))) {
+        ctx.fillRect(x * px, y * px, dot, dot);
+      }
+    }
+  }
+  ctx.shadowBlur = 0;
+  placeSel();
+}
+function markChanged() {
+  draw();
+  scheduleSend();
+  autosave();
+  clearTimeout(histTimer);
+  histTimer = setTimeout(snapshot, 350);
+}
+
+/* ── Bitmap packing and sending ─────────────────────────────────────────── */
+function packScreen() {
+  return rasterize();
+}
+
+function base64(bytes) {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
+}
+
+function publishCommand(command) {
+  const client = state.client;
+  if (!client || !client.connected) return false;
+  if (state.connectedId !== state.deviceId) return false;
+  client.publish('oled/' + state.deviceId + '/cmd', JSON.stringify(command), { qos: 0 });
+  return true;
+}
+
+function sendFrame(force) {
+  state.sendTimer = 0;
+  if (!state.live && !force) return;
+  const bitmap = packScreen();
+  const ok = publishCommand({ t: 'image', w: bitmap.w, h: bitmap.h, data: base64(bitmap.bytes) });
+  const now = Date.now();
+  $('send-state').textContent = ok
+    ? 'sent ' + new Date(now).toLocaleTimeString()
+    : 'preview only — not connected';
+  state.lastSent = now;
+}
+
+function scheduleSend() {
+  if (!state.live) return;
+  if (state.sendTimer) return;
+  const interval = Math.max(70, Math.round(1000 / Math.max(1, state.fps)));
+  state.sendTimer = setTimeout(sendFrame, interval);
+}
+
+/* ── Widget list ────────────────────────────────────────────────────────── */
+function widgetName(widget) {
+  const label = (widget.label || '').trim();
+  if (label) return label.length > 14 ? label.slice(0, 14) + '…' : label;
+  return (TYPES[widget.type] || { name: widget.type }).name;
+}
+
+function renderWidgetList() {
+  const list = $('widget-list');
+  list.innerHTML = '';
+  state.widgets.slice().reverse().forEach((w) => {
+    const it = document.createElement('div');
+    it.className = 'w-item' + (w.id === state.selected ? ' active' : '') + (w.visible ? '' : ' hid');
+    it.innerHTML = '<span class="ico">' + (TYPES[w.type] ? TYPES[w.type].ico : '?') + '</span><span class="nm">' + esc(widgetName(w)) + '</span>' +
+      '<button class="lk' + (w.locked ? ' on' : '') + '" data-a="lk" title="Lock position">' + (w.locked ? '🔒' : '🔓') + '</button>' +
+      '<button class="eye' + (w.visible ? ' on' : '') + '" data-a="eye" title="Show or hide">' + (w.visible ? '◉' : '○') + '</button>';
+    it.addEventListener('click', (e) => {
+      const a = e.target.dataset && e.target.dataset.a;
+      if (a === 'eye') { w.visible = !w.visible; markChanged(); renderWidgetList(); renderInspector(); return; }
+      if (a === 'lk') { w.locked = !w.locked; markChanged(); renderWidgetList(); renderInspector(); return; }
+      selectWidget(w.id);
+    });
+    list.appendChild(it);
+  });
+  if (!state.widgets.length) list.innerHTML = '<p class="hint">No widgets yet. Add one below.</p>';
+}
+
+function selectWidget(id) {
+  state.selected = id;
+  renderWidgetList();
+  renderInspector();
+  draw();
+}
+
+/* ── Inspector ──────────────────────────────────────────────────────────── */
+function fieldHtml(label, input) {
+  return '<label class="field">' + label + input + '</label>';
+}
+
+function renderInspector() {
+  const box = $('inspector');
+  const widget = state.widgets.find((item) => item.id === state.selected);
+  if (!widget) {
+    box.innerHTML = '';
+    $('props').style.display = 'none';
+    return;
+  }
+  $('props').style.display = '';
+  $('props-name').textContent = '· ' + widgetName(widget);
+
+  const number = (key, label, min, max) =>
+    fieldHtml(label, '<input type="number" data-prop="' + key + '" value="' + widget[key] + '" min="' + min + '" max="' + max + '">');
+  const text = (key, label) =>
+    fieldHtml(label, '<input type="text" data-prop="' + key + '" value="' + esc(widget[key] || '') + '">');
+
+  let html = '';
+  if (widget.type !== 'image') html += text('label', widget.type === 'text' ? 'Text (use {var} for live values)' : 'Label');
+  if (['text', 'button', 'slider', 'indicator', 'progress'].includes(widget.type)) html += fieldHtml('Bound variable', '<input type="text" list="vars" data-prop="bind" value="' + esc(widget.bind || '') + '" placeholder="e.g. temp">');
+  if (widget.type === 'text') {
+    html += fieldHtml('Font size', '<select data-prop="size"><option value="1"' + (widget.size === 1 ? ' selected' : '') + '>Small 6×12</option><option value="2"' + (widget.size === 2 ? ' selected' : '') + '>Large 10×20</option></select>');
+    html += '<label class="field" style="flex-direction:row;align-items:center;gap:6px">' +
+      '<input type="checkbox" data-prop="invert"' + (widget.invert ? ' checked' : '') + '> Invert background</label>';
+  }
+  if (widget.type === 'button' || widget.type === 'indicator') {
+    html += fieldHtml('State', '<select data-prop="value"><option value="0"' + (widget.value ? '' : ' selected') + '>Off</option><option value="1"' + (widget.value ? ' selected' : '') + '>On</option></select>');
+  }
+  if (widget.type === 'slider' || widget.type === 'progress') {
+    html += fieldHtml('Value <b style="color:var(--green)" id="value-label">' + widget.value + '</b>',
+      '<input type="range" data-prop="value" min="0" max="100" value="' + (widget.value || 0) + '">');
+  }
+  if (widget.type === 'image') {
+    html += '<button class="btn sm" id="pick-image">Choose image…</button>' +
+      '<input type="file" id="image-input" accept="image/*" style="display:none">' +
+      '<p class="hint">' + (widget.bitmap ? widget.bitmap.w + '×' + widget.bitmap.h + ' bitmap' : 'No image loaded') + '</p>';
+  }
+  html += '<div class="grid2">' + number('x', 'X', 0, state.w) + number('y', 'Y', 0, state.h) + '</div>';
+  html += '<div class="grid2">' + number('w', 'Width', 1, state.w) + number('h', 'Height', 1, state.h) + '</div>';
+  const acts = [['dup', '⧉', 'Duplicate (Ctrl+D)'], ['up', '▲', 'Bring forward'], ['down', '▼', 'Send backward'], ['lock', widget.locked ? '🔒' : '🔓', 'Lock position'], ['hide', widget.visible ? '👁' : '🚫', 'Show / hide'], ['del', '🗑', 'Delete (Del)'],
+    ['l', '⇤', 'Align left'], ['c', '↔', 'Center horizontally'], ['r', '⇥', 'Align right'], ['t', '⤒', 'Align top'], ['m', '↕', 'Center vertically'], ['b', '⤓', 'Align bottom']];
+  html += '<div class="panel-title">Actions</div><div class="tools">' + acts.map((a) => '<button class="btn sm" data-act="' + a[0] + '" title="' + a[2] + '">' + a[1] + '</button>').join('') + '</div>';
+
+  const keepScroll = box.scrollTop;
+  box.innerHTML = html;
+  box.scrollTop = keepScroll;
+
+  box.querySelectorAll('[data-prop]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const key = input.dataset.prop;
+      let value = input.value;
+      if (input.type === 'number' || input.type === 'range' || key === 'size' || key === 'value') value = Number(value);
+      if (input.type === 'checkbox') value = input.checked;
+      widget[key] = value;
+      if (state.rt[widget.id]) delete state.rt[widget.id][key];
+      if (key === 'value') {
+        const label = $('value-label');
+        if (label) label.textContent = value;
+      }
+      clampWidget(widget);
+      markChanged();
+      renderWidgetList();
+    });
+  });
+
+  box.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const a = b.dataset.act;
+    if (a === 'dup') dupWidget(widget);
+    else if (a === 'del') delWidget(widget);
+    else if (a === 'up') moveLayer(widget, 1);
+    else if (a === 'down') moveLayer(widget, -1);
+    else if (a === 'lock') { widget.locked = !widget.locked; markChanged(); renderInspector(); renderWidgetList(); }
+    else if (a === 'hide') { widget.visible = !widget.visible; markChanged(); renderInspector(); renderWidgetList(); }
+    else alignWidget(widget, a);
+  }));
+
+  const pick = $('pick-image');
+  if (pick) {
+    pick.addEventListener('click', () => $('image-input').click());
+    $('image-input').addEventListener('change', (event) => {
+      const file = event.target.files[0];
+      if (file) loadImageIntoWidget(widget, file);
+      event.target.value = '';
+    });
+  }
+}
+
+function clampWidget(widget) {
+  widget.w = clamp(Math.round(widget.w), 1, state.w);
+  widget.h = clamp(Math.round(widget.h), 1, state.h);
+  widget.x = clamp(Math.round(widget.x), -widget.w + 1, state.w - 1);
+  widget.y = clamp(Math.round(widget.y), -widget.h + 1, state.h - 1);
+}
+
+function loadImageIntoWidget(widget, file) {
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.onload = () => {
+    URL.revokeObjectURL(url);
+    const maxW = Math.min(widget.w || image.width, state.w);
+    const maxH = Math.min(widget.h || image.height, state.h);
+    const work = document.createElement('canvas');
+    work.width = maxW;
+    work.height = maxH;
+    const context = work.getContext('2d', { willReadFrequently: true });
+    const scale = Math.max(maxW / image.width, maxH / image.height);
+    const dw = image.width * scale;
+    const dh = image.height * scale;
+    context.fillStyle = '#000';
+    context.fillRect(0, 0, maxW, maxH);
+    context.drawImage(image, (maxW - dw) / 2, (maxH - dh) / 2, dw, dh);
+    const pixels = context.getImageData(0, 0, maxW, maxH).data;
+    const stride = (maxW + 7) >> 3;
+    const bytes = new Uint8Array(stride * maxH);
+    for (let y = 0; y < maxH; y++) {
+      for (let x = 0; x < maxW; x++) {
+        const i = (y * maxW + x) * 4;
+        const luminance = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        const threshold = ((y & 3) === 0 || (x & 3) === 0) ? 110 : 140;
+        if (luminance > threshold) bytes[y * stride + (x >> 3)] |= 1 << (x & 7);
+      }
+    }
+    widget.bitmap = { w: maxW, h: maxH, bytes: Array.from(bytes) };
+    renderInspector();
+    markChanged();
+    log('Image added to the scene.');
+  };
+  image.onerror = () => {
+    URL.revokeObjectURL(url);
+    log('Cannot read this image file.');
+  };
+  image.src = url;
+}
+
+/* ── Add widget ─────────────────────────────────────────────────────────── */
+function addWidget(type) {
+  const info = TYPES[type];
+  if (!info) return;
+  const widget = {
+    id: uid(type[0]),
+    type: type,
+    x: Math.round((state.w - info.w) / 2),
+    y: Math.round((state.h - info.h) / 2),
+    w: Math.min(info.w, state.w),
+    h: Math.min(info.h, state.h),
+    label: type === 'button' ? 'Button' : (type === 'text' ? 'Text' : ''),
+    value: type === 'indicator' ? 1 : (type === 'slider' || type === 'progress' ? 50 : 0),
+    size: 1,
+    visible: true
+  };
+  clampWidget(widget);
+  state.widgets.push(widget);
+  selectWidget(widget.id);
+  markChanged();
+  renderStepWidgets();
+}
+
+/* ── Pointer editing ── */
+function canvasPoint(e) {
+  const r = screen.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (state.w / r.width), y: (e.clientY - r.top) * (state.h / r.height) };
+}
+function hitTest(p) {
+  for (let i = state.widgets.length - 1; i >= 0; i--) {
+    const w = state.widgets[i];
+    if (w.visible && p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) return w;
+  }
+  return null;
+}
+const sn = (v) => (state.snap > 1 ? Math.round(v / state.snap) * state.snap : Math.round(v));
+
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const p = canvasPoint(e), handle = (e.target.dataset || {}).h;
+  const w = handle ? cur() : hitTest(p);
+  if (!w) { selectWidget(null); return; }
+  const was = state.selected === w.id;
+  if (!was) selectWidget(w.id);
+  state.drag = { id: w.id, mode: handle || 'move', sx: p.x, sy: p.y, o: { x: w.x, y: w.y, w: w.w, h: w.h }, moved: false, was };
+});
+window.addEventListener('pointermove', (e) => {
+  const p = canvasPoint(e);
+  if (stage.contains(e.target)) $('cursor-pos').textContent = Math.round(p.x) + ',' + Math.round(p.y);
+  const d = state.drag;
+  if (!d) return;
+  const w = state.widgets.find((i) => i.id === d.id);
+  if (!w) return;
+  const dx = p.x - d.sx, dy = p.y - d.sy;
+  if (!d.moved && Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+  if (w.locked && d.mode === 'move') return;
+  d.moved = true;
+  const o = d.o;
+  if (d.mode === 'move') { w.x = sn(o.x + dx); w.y = sn(o.y + dy); }
+  else {
+    let x = o.x, y = o.y, r = o.x + o.w, b = o.y + o.h;
+    if (d.mode.includes('e')) r = sn(o.x + o.w + dx);
+    if (d.mode.includes('w')) x = sn(o.x + dx);
+    if (d.mode.includes('s')) b = sn(o.y + o.h + dy);
+    if (d.mode.includes('n')) y = sn(o.y + dy);
+    w.x = Math.min(x, r - 1); w.y = Math.min(y, b - 1); w.w = Math.max(1, r - w.x); w.h = Math.max(1, b - w.y);
+  }
+  clampWidget(w); markChanged(); syncInsp();
+});
+window.addEventListener('pointerup', (e) => {
+  const d = state.drag;
+  state.drag = null;
+  if (!d) return;
+  const w = state.widgets.find((i) => i.id === d.id);
+  if (!w) return;
+  if (d.moved) { renderInspector(); snapshot(); return; }
+  if (d.mode !== 'move') return;
+  const p = canvasPoint(e);
+  if (w.type === 'button' || w.type === 'indicator') {
+    w.value = w.value ? 0 : 1;
+    log((w.type === 'button' ? 'Button "' : 'LED "') + widgetName(w) + '" → ' + (w.value ? 'ON' : 'OFF'));
+  } else if (w.type === 'slider') {
+    w.value = clamp(Math.round(((p.x - w.x) / w.w) * 100), 0, 100);
+  } else return;
+  if (state.rt[w.id]) delete state.rt[w.id].value;
+  if (w.bind) setVar(w.bind, w.value);
+  renderInspector();
+  markChanged();
+  if (w.type === 'button') runTriggered('button', w.id);
+});
+stage.addEventListener('pointerleave', () => { $('cursor-pos').textContent = '—'; });
+stage.addEventListener('dblclick', () => {
+  const i = document.querySelector('#inspector [data-prop="label"]');
+  if (i) { i.focus(); i.select(); }
+});
+
+/* ── Block programs ── */
+const BK = {
+  wait: { c: 'ctl', n: 'wait … seconds', d: 'Pause the scenario. Fractions work: 0.5 is half a second.', t: ['wait ', ['n', 'n', '1'], ' seconds'] },
+  forever: { c: 'ctl', n: 'forever', d: 'Repeat the blocks inside until you press Stop.', t: ['forever'], body: 1 },
+  repeat: { c: 'ctl', n: 'repeat … times', d: 'Run the blocks inside a number of times.', t: ['repeat ', ['n', 'n', '10'], ' times'], body: 1 },
+  if: { c: 'ctl', n: 'if … then', d: 'Run the blocks inside only when the condition is true.', t: ['if ', ['v', 'l', ''], ['o', 'o', '>'], ['s', 'r', '0']], body: 1 },
+  until: { c: 'ctl', n: 'wait until …', d: 'Pause until the condition becomes true.', t: ['wait until ', ['v', 'l', ''], ['o', 'o', '>'], ['s', 'r', '0']] },
+  set: { c: 'var', n: 'set variable to', d: 'Store a number or text in a variable. Use it in text as {name}.', t: ['set ', ['v', 'v', ''], ' to ', ['s', 's', '0']] },
+  change: { c: 'var', n: 'change variable by', d: 'Add a number to the current value of a variable.', t: ['change ', ['v', 'v', ''], ' by ', ['s', 's', '1']] },
+  pin: { c: 'hw', n: 'set pin to', d: 'Send a value to an output pin on the board.', t: ['set pin ', ['io', 'v', ''], ' to ', ['s', 's', '1']] },
+  widget: { c: 'scr', n: 'set widget to', d: 'Change a widget on the screen: its value, text or visibility.', t: ['set ', ['w', 'w', ''], ['p', 'p', 'value'], ' to ', ['s', 's', '1']] },
+  clear: { c: 'scr', n: 'hide all widgets', d: 'Hide every widget. Use show all widgets to bring them back.', t: ['hide all widgets'] },
+  show: { c: 'scr', n: 'show all widgets', d: 'Show every widget again.', t: ['show all widgets'] },
+  log: { c: 'scr', n: 'log message', d: 'Write a message to the Log tab. {name} shows a variable value.', t: ['log ', ['s', 's', 'T={temp}']] }
+};
+const CATS = { ctl: 'Control', var: 'Variables', hw: 'Hardware', scr: 'Screen' };
+const isOut = (i) => i.kind === 'dout' || i.kind === 'pwm';
+function mk(k) {
+  const d = BK[k], a = {};
+  d.t.forEach((it) => {
+    if (Array.isArray(it)) a[it[1]] = it[0] === 'w' ? ((state.widgets[0] || {}).id || '') : it[0] === 'io' ? ((state.io.find(isOut) || {}).name || '') : it[2];
+  });
+  const b = { k, a };
+  if (d.body) b.b = [];
+  return b;
+}
+function buildPalette() {
+  $('palette').innerHTML = Object.keys(CATS).map((c) => '<h4 class="' + c + '">' + CATS[c] + '</h4>' +
+    Object.keys(BK).filter((k) => BK[k].c === c).map((k) => '<div class="pi ' + c + '" draggable="true" data-new="' + k + '" title="' + esc(BK[k].d || BK[k].n) + '">' + BK[k].n + '</div>').join('')).join('');
+}
+function fld(it, b) {
+  const ty = it[0], key = it[1], val = b.a && key in b.a ? b.a[key] : it[2];
+  const sel = (arr) => '<select data-f="' + key + '">' + arr.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
+  if (ty === 'o') return sel(['>', '<', '=', '≠', '≥', '≤'].map((x) => [x, x]));
+  if (ty === 'p') return sel([['value', 'value'], ['text', 'text'], ['visible', 'visible']]);
+  if (ty === 'w') return sel([['', '(pick widget)']].concat(state.widgets.map((w) => {
+    const typeName = TYPES[w.type] ? TYPES[w.type].name : w.type;
+    const label = (w.label || '').trim();
+    return [w.id, label || typeName + ' #' + (state.widgets.indexOf(w) + 1)];
+  })));
+  if (ty === 'io') return sel([['', '(pick pin)']].concat(state.io.filter(isOut).map((i) => [i.name, i.name + ' (GPIO ' + i.pin + ')'])));
+  return '<input class="sl-' + ty + '" title="' + ({ v: 'variable name', n: 'number', s: 'number, variable or text' }[ty] || '') + '" data-f="' + key + '" value="' + esc(val) + '" size="' + Math.max(3, String(val).length + 1) + '"' + (ty === 'v' ? ' list="vars"' : '') + '>';
+}
+function blkHtml(list, base) {
+  return list.map((b, i) => {
+    const p = base + i, d = BK[b.k];
+    if (!d) return '';
+    return '<div class="blk ' + d.c + (d.body ? ' c-body' : '') + '" data-p="' + p + '"><div class="bh" draggable="true">' + d.t.map((it) => (typeof it === 'string' ? esc(it) : fld(it, b))).join('') +
+      '<button class="bx" data-del="' + p + '" title="Delete this block">✕</button></div>' +
+      (d.body ? '<div class="bb" data-l="' + p + '.">' + blkHtml(b.b || [], p + '.') + '</div><div class="bfoot"></div>' : '') + '</div>';
+  }).join('');
+}
+function currentScenario() { return state.scenarios[state.scenarioIndex] || null; }
+function listAt(l) { let list = currentScenario().blocks; l.split('.').filter(Boolean).forEach((i) => { list = list[+i].b; }); return list; }
+function blockAt(p) { const parts = p.split('.'), i = +parts.pop(); return listAt(parts.join('.'))[i]; }
+const TRIGGERS = { run: 'starts on ▶ Run', button: 'starts on a screen button', connect: 'starts when the device connects', loop: 'repeats until ■ Stop' };
+function triggerText(sc) {
+  const t = (sc && sc.trigger) || 'run';
+  if (t === 'button') {
+    const w = state.widgets.find((i) => i.id === (sc && sc.button));
+    return 'when button "' + (w ? widgetName(w) : '?') + '" is pressed';
+  }
+  if (t === 'connect') return 'when the device connects';
+  if (t === 'loop') return 'when Run is clicked — repeats until Stop';
+  return 'when Run is clicked';
+}
+function renderScenarios() {
+  const sc = currentScenario();
+  const sel = $('scenario-select');
+  sel.innerHTML = state.scenarios.map((i, n) => '<option value="' + n + '"' + (n === state.scenarioIndex ? ' selected' : '') + '>' + esc(i.name) + '</option>').join('');
+  $('scenario-name').value = sc ? sc.name : '';
+  $('scenario-trigger').value = (sc && sc.trigger) || 'run';
+  const btnSel = $('scenario-button');
+  const buttons = state.widgets.filter((w) => w.type === 'button');
+  btnSel.innerHTML = buttons.map((w) => '<option value="' + w.id + '">' + esc(widgetName(w)) + '</option>').join('') || '<option value="">(no button)</option>';
+  if (sc && sc.button && buttons.some((w) => w.id === sc.button)) btnSel.value = sc.button;
+  btnSel.style.display = sc && sc.trigger === 'button' ? '' : 'none';
+  renderStepList();
+}
+function renderStepList() {
+  const sc = currentScenario();
+  $('script').innerHTML = '<div id="dropbar"></div><div class="hat">▶ ' + esc(triggerText(sc)) + '</div>' + (sc ? blkHtml(sc.blocks, '') : '') +
+    (sc && !sc.blocks.length ? '<p class="hint" style="margin:14px 4px;max-width:300px">Click a block on the left or drag it here. Blocks connect peg to notch. Blocks with a mouth (forever, repeat, if) hold other blocks inside. Drag a block back to the left column to delete it.</p>' : '');
+}
+function runTriggered(kind, widgetId) {
+  const found = state.scenarios.find((sc, i) => sc.trigger === kind && (kind !== 'button' || sc.button === widgetId));
+  if (!found) return;
+  state.scenarioIndex = state.scenarios.indexOf(found);
+  renderScenarios();
+  runScenario();
+}
+const renderStepWidgets = renderStepList;
+function migrateScenario(sc) {
+  if (sc.trigger === undefined) sc.trigger = 'run';
+  if (sc.blocks) return;
+  sc.blocks = [];
+  (sc.steps || []).forEach((st) => {
+    if (st.do === 'set') sc.blocks.push({ k: 'widget', a: { w: st.widget, p: 'value', s: String(st.value) } });
+    else if (st.do === 'clear' || st.do === 'show') sc.blocks.push({ k: st.do, a: {} });
+    if (st.ms) sc.blocks.push({ k: 'wait', a: { n: String(st.ms / 1000) } });
+  });
+  delete sc.steps;
+}
+function defaultScenario() {
+  const btn = state.widgets.find((w) => w.type === 'button'), led = state.widgets.find((w) => w.type === 'indicator');
+  const set = (w, v) => ({ k: 'widget', a: { w: w ? w.id : '', p: 'value', s: String(v) } }), wait = (n) => ({ k: 'wait', a: { n: String(n) } });
+  return { name: 'Demo', trigger: 'run', blocks: [set(btn, 1), wait(0.7), set(led, 0), wait(0.5), set(led, 1)] };
+}
+
+/* editing */
+const scriptEl = $('script');
+scriptEl.addEventListener('input', (e) => {
+  const f = e.target.dataset.f, blk = e.target.closest('.blk');
+  if (!f || !blk) return;
+  blockAt(blk.dataset.p).a[f] = e.target.value;
+  autosave();
+});
+scriptEl.addEventListener('click', (e) => {
+  const p = e.target.dataset.del;
+  if (p === undefined) return;
+  const parts = p.split('.'), i = +parts.pop();
+  listAt(parts.join('.')).splice(i, 1);
+  renderStepList(); autosave();
+});
+let dragSrc = '';
+function dropTarget(e) {
+  const zone = e.target.closest('[data-l]');
+  if (!zone || !currentScenario()) return null;
+  if (dragSrc.startsWith('mv:') && zone.dataset.l.startsWith(dragSrc.slice(3) + '.')) return null;
+  const hat = e.target.closest('.hat'), blk = e.target.closest('.blk');
+  if (hat) return { list: listAt(''), idx: 0, el: hat, after: true };
+  if (blk && blk.parentElement === zone) {
+    const parts = blk.dataset.p.split('.'), i = +parts.pop(), r = blk.getBoundingClientRect(), after = e.clientY > r.top + 15;
+    return { list: listAt(parts.join('.')), idx: i + (after ? 1 : 0), el: blk, after };
+  }
+  const kids = [...zone.children].filter((c) => c.classList.contains('blk'));
+  return { list: listAt(zone.dataset.l), idx: kids.length, el: kids[kids.length - 1] || zone, after: true, empty: !kids.length };
+}
+function showBar(t) {
+  const bar = $('dropbar');
+  if (!bar) return;
+  if (!t) { bar.style.display = 'none'; return; }
+  const r = t.el.getBoundingClientRect(), sr = scriptEl.getBoundingClientRect();
+  Object.assign(bar.style, {
+    display: 'block',
+    left: r.left - sr.left + scriptEl.scrollLeft + (t.empty ? 8 : 0) + 'px',
+    top: (t.empty ? r.top + 6 : t.after ? r.bottom : r.top) - sr.top + scriptEl.scrollTop - 2 + 'px',
+    width: (t.empty ? 160 : Math.max(120, r.width)) + 'px'
+  });
+}
+scriptEl.addEventListener('dragstart', (e) => {
+  const blk = e.target.closest && e.target.closest('.blk');
+  if (!blk) return;
+  dragSrc = 'mv:' + blk.dataset.p;
+  e.dataTransfer.setData('text', dragSrc);
+  e.dataTransfer.setDragImage(blk, 16, 12);
+});
+scriptEl.addEventListener('dragover', (e) => { e.preventDefault(); showBar(dropTarget(e)); });
+scriptEl.addEventListener('dragleave', (e) => { if (!scriptEl.contains(e.relatedTarget)) showBar(null); });
+scriptEl.addEventListener('dragend', () => showBar(null));
+scriptEl.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const t = dropTarget(e), data = e.dataTransfer.getData('text') || dragSrc;
+  showBar(null);
+  if (!t) return;
+  let idx = t.idx;
+  if (data.startsWith('new:')) t.list.splice(idx, 0, mk(data.slice(4)));
+  else if (data.startsWith('mv:')) {
+    const parts = data.slice(3).split('.'), si = +parts.pop(), src = listAt(parts.join('.')), moved = src.splice(si, 1)[0];
+    if (src === t.list && si < idx) idx--;
+    t.list.splice(idx, 0, moved);
+  } else return;
+  dragSrc = '';
+  renderStepList(); autosave();
+});
+$('palette').addEventListener('dragstart', (e) => {
+  const it = e.target.closest('.pi');
+  if (it) { dragSrc = 'new:' + it.dataset.new; e.dataTransfer.setData('text', dragSrc); }
+});
+$('palette').addEventListener('dragover', (e) => e.preventDefault());
+$('palette').addEventListener('drop', (e) => {
+  e.preventDefault();
+  const data = e.dataTransfer.getData('text');
+  if (!data.startsWith('mv:')) return;
+  const parts = data.slice(3).split('.'), i = +parts.pop();
+  listAt(parts.join('.')).splice(i, 1);
+  renderStepList(); autosave();
+});
+$('palette').addEventListener('click', (e) => {
+  const it = e.target.closest('.pi'), sc = currentScenario();
+  if (it && sc) { sc.blocks.push(mk(it.dataset.new)); renderStepList(); autosave(); }
+});
+
+/* interpreter */
+const ev = (x) => { const t = String(x == null ? '' : x).trim(); if (t in state.vars) return state.vars[t]; const n = Number(t); return t === '' || isNaN(n) ? t : n; };
+function cmp(a) {
+  const l = ev(a.l), r = ev(a.r);
+  return { '>': l > r, '<': l < r, '=': l == r, '≠': l != r, '≥': l >= r, '≤': l <= r }[a.o];
+}
+function setVar(n, v) {
+  n = String(n || '').trim();
+  if (!n) return;
+  state.vars[n] = v;
+  const io = state.io.find((i) => i.name === n && isOut(i));
+  if (io) publishCommand({ t: 'pin', n: io.pin, v: Number(v) || 0, k: io.kind });
+  onVars();
+}
+function onVars() { draw(); scheduleSend(); updateVarsView(); }
+function setWidget(id, prop, raw) {
+  if (!state.widgets.some((i) => i.id === id)) return;
+  const o = state.rt[id] || (state.rt[id] = {});
+  if (prop === 'text') o.label = String(raw);
+  else if (prop === 'visible') o.visible = !!Number(ev(raw));
+  else o.value = Number(ev(raw)) || 0;
+  onVars();
+}
+async function exec(list, tok) {
+  for (const b of list) {
+    if (tok !== state.runToken) return;
+    const a = b.a || {};
+    switch (b.k) {
+      case 'wait': await sleep((Number(ev(a.n)) || 0) * 1000); break;
+      case 'repeat': for (let i = 0, n = Number(ev(a.n)) || 0; i < n && tok === state.runToken; i++) { await exec(b.b, tok); await sleep(20); } break;
+      case 'forever': while (tok === state.runToken) { await exec(b.b, tok); await sleep(40); } break;
+      case 'if': if (cmp(a)) await exec(b.b, tok); break;
+      case 'until': while (tok === state.runToken && !cmp(a)) await sleep(50); break;
+      case 'set': case 'pin': setVar(a.v, ev(a.s)); break;
+      case 'change': setVar(a.v, (Number(state.vars[a.v]) || 0) + (Number(ev(a.s)) || 0)); break;
+      case 'widget': setWidget(a.w, a.p, a.s); break;
+      case 'clear': case 'show': state.widgets.forEach((w) => { (state.rt[w.id] = state.rt[w.id] || {}).visible = b.k === 'show'; }); onVars(); break;
+      case 'log': log(fmt(a.s)); break;
+    }
+  }
+}
+function endRun(message) {
+  state.running = false;
+  log(message);
+}
+async function runScenario() {
+  const sc = currentScenario();
+  if (!sc || !sc.blocks.length) { log('Drag some blocks into the script first.'); return; }
+  if (state.running) return;
+  state.running = true;
+  const tok = ++state.runToken;
+  log('▶ "' + sc.name + '" started.');
+  try { await exec(sc.blocks, tok); } catch (e) { log('Script error: ' + e.message); }
+  if (tok !== state.runToken) return;
+  if (sc.trigger === 'loop') {
+    state.running = false;
+    setTimeout(() => { if (tok === state.runToken && !state.running) runScenario(); }, 90);
+    return;
+  }
+  endRun('■ Script finished. Values set by blocks stay on screen — use ⟲ Reset to clear them.');
+}
+function stopScenario() {
+  if (!state.running) return;
+  state.runToken++;
+  endRun('■ Script stopped.');
+}
+
+/* hardware */
+const GPIO = [0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
+const KINDS = [['dout', 'Digital output'], ['din', 'Digital input'], ['ain', 'Analog input (ADC1)'], ['pwm', 'PWM output']];
+const pinsFor = (k) => (k === 'ain' ? [32, 33, 34, 35, 36, 39] : k === 'dout' || k === 'pwm' ? GPIO.filter((p) => p < 34) : GPIO);
+function pushIo() { publishCommand({ t: 'io', io: state.io.map((r) => ({ name: r.name, pin: r.pin, kind: r.kind })) }); }
+function renderIo() {
+  const used = {};
+  state.io.forEach((r) => { used[r.pin] = (used[r.pin] || 0) + 1; });
+  $('io-list').innerHTML = state.io.map((r, i) => '<div class="io' + (used[r.pin] > 1 ? ' dup' : '') + '" data-i="' + i + '">' +
+    '<input data-k="name" value="' + esc(r.name) + '" placeholder="name">' +
+    '<select data-k="kind">' + KINDS.map((k) => '<option value="' + k[0] + '"' + (k[0] === r.kind ? ' selected' : '') + '>' + k[1] + '</option>').join('') + '</select>' +
+    '<select data-k="pin">' + pinsFor(r.kind).map((p) => '<option value="' + p + '"' + (p === r.pin ? ' selected' : '') + '>GPIO ' + p + '</option>').join('') + '</select>' +
+    '<input data-k="sim" type="number" step="any" title="Current / test value" value="' + (state.vars[r.name] == null ? '' : state.vars[r.name]) + '" placeholder="value">' +
+    '<button class="btn sm" data-rm="' + i + '">✕</button></div>').join('') || '<p class="hint">No pins yet. Add an LED, a button or a sensor.</p>';
+  updateVarsView(); renderStepList();
+}
+function updateVarsView() {
+  const names = [...new Set(state.io.map((i) => i.name).concat(Object.keys(state.vars)))].filter(Boolean);
+  $('vars').innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
+  $('vars-view').textContent = names.filter((n) => n in state.vars).map((n) => n + '=' + rv(state.vars[n])).join('   ');
+  document.querySelectorAll('#io-list .io').forEach((row) => {
+    const r = state.io[+row.dataset.i], el = row.querySelector('[data-k=sim]');
+    if (r && el && document.activeElement !== el && r.name in state.vars) el.value = rv(state.vars[r.name]);
+  });
+}
+$('io-list').addEventListener('input', (e) => {
+  const row = e.target.closest('.io'), k = e.target.dataset.k;
+  if (!row || !k) return;
+  const r = state.io[+row.dataset.i];
+  if (k === 'sim') { setVar(r.name, Number(e.target.value) || 0); return; }
+  r[k] = k === 'pin' ? Number(e.target.value) : e.target.value;
+  if (k === 'kind' && !pinsFor(r.kind).includes(r.pin)) r.pin = pinsFor(r.kind)[0];
+  if (k === 'name') { updateVarsView(); renderStepList(); } else renderIo();
+  saveScene(true); pushIo();
+});
+$('io-list').addEventListener('click', (e) => {
+  if (e.target.dataset.rm === undefined) return;
+  state.io.splice(+e.target.dataset.rm, 1);
+  renderIo(); saveScene(true); pushIo();
+});
+$('add-io').addEventListener('click', () => {
+  const used = state.io.map((r) => r.pin), pin = pinsFor('dout').find((p) => !used.includes(p));
+  state.io.push({ name: 'pin' + (state.io.length + 1), pin, kind: 'dout' });
+  renderIo(); saveScene(true); pushIo();
+});
+$('tabs').addEventListener('click', (e) => {
+  const t = e.target.dataset.tab;
+  if (!t) return;
+  document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t));
+});
+$('props-min').addEventListener('click', () => $('props').classList.toggle('min'));
+$('reset-rt').addEventListener('click', () => {
+  stopScenario();
+  state.rt = {};
+  Object.keys(state.vars).forEach((k) => { if (!state.io.some((i) => i.name === k)) delete state.vars[k]; });
+  onVars();
+  log('Runtime values reset.');
+});
+(function splitters() {
+  const ws = $('workspace');
+  const set = (name, px) => { ws.style.setProperty(name, px + 'px'); try { localStorage.setItem('oled' + name, px); } catch (x) {} };
+  try { ['--dw', '--lw'].forEach((n) => { const v = localStorage.getItem('oled' + n); if (v) ws.style.setProperty(n, v + 'px'); }); } catch (x) {}
+  const bindRz = (id, apply) => $(id).addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const el = $(id);
+    el.classList.add('drag'); el.setPointerCapture(e.pointerId);
+    const move = (ev) => apply(ev, ws.getBoundingClientRect());
+    const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  });
+  bindRz('rz1', (e, r) => set('--dw', clamp(Math.round(e.clientX - r.left), 300, Math.max(300, r.width - 520))));
+  bindRz('rz2', (e, r) => set('--lw', clamp(Math.round(r.right - e.clientX), 170, 420)));
+  new ResizeObserver(() => { if (state.zoomMode === 'fit') applyZoom(); }).observe($('center'));
+})();
+buildPalette();
+
+/* ── Storage ────────────────────────────────────────────────────────────── */
+function sceneKey() {
+  return 'oled_scene_' + (state.deviceId || 'default');
+}
+
+let autosaveTimer = 0;
+function autosave() {
+  if (state.running) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => saveScene(true), 700);
+}
+
+function saveScene(silent) {
+  try {
+    localStorage.setItem(sceneKey(), JSON.stringify({
+      display: state.display,
+      widgets: state.widgets,
+      scenarios: state.scenarios,
+      scenarioIndex: state.scenarioIndex,
+      io: state.io
+    }));
+    if (!silent) log('Scene saved.');
+  } catch (error) {
+    log('Cannot save the scene: ' + error.message);
+  }
+}
+
+function loadScene() {
+  let data = null;
+  try {
+    data = JSON.parse(localStorage.getItem(sceneKey()) || 'null');
+  } catch (error) {
+    data = null;
+  }
+  if (data && Array.isArray(data.widgets) && data.widgets.length) {
+    state.display = DISPLAYS[data.display] ? data.display : state.display;
+    state.widgets = data.widgets;
+    state.scenarios = Array.isArray(data.scenarios) && data.scenarios.length ? data.scenarios : [defaultScenario()];
+    state.scenarioIndex = clamp(Number(data.scenarioIndex) || 0, 0, state.scenarios.length - 1);
+  } else {
+    state.widgets = defaultScene(state.w, state.h);
+    state.scenarios = [defaultScenario()];
+    state.scenarioIndex = 0;
+  }
+  $('display-model').value = state.display;
+  applyDisplay();
+  state.io = data && Array.isArray(data.io) ? data.io : [];
+  state.scenarios.forEach(migrateScenario);
+  resetHistory();
+  renderIo();
+}
+
+function applyDisplay() {
+  const size = displaySize(state.display);
+  state.w = size.w;
+  state.h = size.h;
+  screen.width = state.w;
+  screen.height = state.h;
+  $('screen-size').textContent = state.w + '×' + state.h;
+  state.widgets.forEach(clampWidget);
+  draw();
+  applyZoom();
+}
+
+/* ── Device settings ────────────────────────────────────────────────────── */
+function loadSettings() {
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem('oled_settings') || '{}'); } catch (error) {}
+  if (data.board) $('board').value = data.board;
+  if (data.display && DISPLAYS[data.display]) state.display = data.display;
+  if (data.mqttHost) $('mqtt-host').value = data.mqttHost;
+  if (data.mqttPort) $('mqtt-port').value = data.mqttPort;
+  if (data.mqttWss) $('mqtt-wss').value = data.mqttWss;
+  if (data.mqttUser) $('mqtt-user').value = data.mqttUser;
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem('oled_settings', JSON.stringify({
+      deviceId: state.deviceId,
+      board: $('board').value,
+      display: state.display,
+      mqttHost: $('mqtt-host').value,
+      mqttPort: $('mqtt-port').value,
+      mqttWss: $('mqtt-wss').value,
+      mqttUser: $('mqtt-user').value
+    }));
+    localStorage.setItem('oled_device_id', state.deviceId);
+  } catch (error) {}
+}
+
+/* ── MQTT ───────────────────────────────────────────────────────────────── */
+const MQTT_CDNS = [
+  'https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js',
+  'https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js'
+];
+
+function loadScriptOnce(url) {
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement('script');
+    tag.src = url;
+    tag.onload = () => resolve();
+    tag.onerror = () => { tag.remove(); reject(new Error('load failed')); };
+    document.head.appendChild(tag);
+  });
+}
+
+async function ensureMqtt() {
+  if (window.mqtt && window.mqtt.connect) return window.mqtt;
+  for (const url of MQTT_CDNS) {
+    try {
+      await loadScriptOnce(url);
+      if (window.mqtt && window.mqtt.connect) return window.mqtt;
+    } catch (error) {}
+  }
+  throw new Error('MQTT library did not load. Check the internet connection.');
+}
+
+function setStatus(kind, text) {
+  $('dot').className = 'dot' + (kind ? ' ' + kind : '');
+  $('status-text').textContent = text;
+}
+
+async function connect() {
+  if (!state.deviceId) {
+    log('Set a device ID first.');
+    return;
+  }
+  let lib;
+  try {
+    lib = await ensureMqtt();
+  } catch (error) {
+    setStatus('', error.message);
+    return;
+  }
+  const wss = $('mqtt-wss').value.trim();
+  if (!wss) {
+    setStatus('', 'Set the WebSocket URL');
+    return;
+  }
+  const user = $('mqtt-user').value.trim();
+  const pass = $('mqtt-pass').value;
+
+  if (state.client) {
+    try { state.client.end(true); } catch (error) {}
+    state.client = null;
+  }
+
+  setStatus('wait', 'Connecting…');
+  const client = lib.connect(wss, {
+    clientId: 'web-' + state.deviceId + '-' + Math.random().toString(16).slice(2, 8),
+    clean: true,
+    connectTimeout: 10000,
+    reconnectPeriod: 5000,
+    username: user || undefined,
+    password: pass || undefined
+  });
+  state.client = client;
+
+  client.on('connect', () => {
+    state.connectedId = state.deviceId;
+    setStatus('wait', 'Waiting for device…');
+    client.subscribe('oled/' + state.deviceId + '/status', { qos: 0 });
+    client.publish('oled/' + state.deviceId + '/cmd', JSON.stringify({ t: 'ping' }), { qos: 0 });
+    log('Broker connected. Topic: oled/' + state.deviceId + '/cmd');
+    pushIo();
+    scheduleSend();
+    runTriggered('connect');
+  });
+  client.on('message', (topic, payload) => {
+    let data;
+    try { data = JSON.parse(payload.toString()); } catch (error) { return; }
+    if (data.io && typeof data.io === 'object') { Object.assign(state.vars, data.io); onVars(); }
+    if (Object.prototype.hasOwnProperty.call(data, 'online')) {
+      if (data.online) {
+        state.online = true;
+        const size = data.w && data.h ? ' · ' + data.w + '×' + data.h : '';
+        setStatus('on', 'Device online' + (data.ip ? ' · ' + data.ip : '') + size);
+      } else {
+        state.online = false;
+        setStatus('', 'Device offline');
+      }
+    }
+  });
+  client.on('reconnect', () => setStatus('wait', 'Reconnecting…'));
+  client.on('close', () => { state.online = false; setStatus('', 'Broker disconnected'); });
+  client.on('error', (error) => log('MQTT error: ' + (error && error.message ? error.message : error)));
+}
+
+function setBrightness(value) {
+  $('brightness-val').textContent = value;
+  clearTimeout(state.brightnessTimer);
+  state.brightnessTimer = setTimeout(() => publishCommand({ t: 'brightness', v: Number(value) }), 120);
+}
+
+/* ── Firmware build ─────────────────────────────────────────────────────── */
+async function buildFirmware() {
+  const button = $('build-btn');
+  button.disabled = true;
+  log('Requesting a firmware build…');
+  try {
+    const response = await fetch('/api/oled-build', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId: state.deviceId,
+        board: $('board').value,
+        display: state.display,
+        mqttHost: $('mqtt-host').value.trim(),
+        mqttPort: Number($('mqtt-port').value) || 8883
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      log('Build failed: ' + (data.error || ('HTTP ' + response.status)));
+      button.disabled = false;
+      return;
+    }
+    saveSettings();
+    log('Build ' + data.request_id + ' started. Waiting for the binary…');
+    watchBuild(data, button);
+  } catch (error) {
+    log('Build request error: ' + (error && error.message ? error.message : error));
+    button.disabled = false;
+  }
+}
+
+function watchBuild(data, button) {
+  if (state.buildTimer) clearInterval(state.buildTimer);
+  const started = Date.now();
+  state.buildTimer = setInterval(async () => {
+    if (Date.now() - started > 20 * 60 * 1000) {
+      clearInterval(state.buildTimer);
+      state.buildTimer = 0;
+      button.disabled = false;
+      log('Build is taking too long. Check GitHub → Actions → "OLED Firmware Build".');
+      return;
+    }
+    try {
+      const response = await fetch(data.meta_url + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!response.ok) return;
+      const meta = await response.json();
+      if (meta.request_id !== data.request_id) return;
+      clearInterval(state.buildTimer);
+      state.buildTimer = 0;
+      button.disabled = false;
+      firmwareReady(meta, data);
+    } catch (error) {}
+  }, 5000);
+}
+
+function firmwareReady(meta, data) {
+  const version = encodeURIComponent(data.request_id);
+  $('flash-btn').setAttribute('manifest', data.manifest_url + '?v=' + version);
+  const slot = $('flash-slot');
+  if (slot) slot.disabled = false;
+  const link = $('download-link');
+  link.href = meta.merged ? data.firmware_url + '?v=' + version : data.manifest_url;
+  link.textContent = meta.merged ? '⬇ Download firmware.bin' : '⬇ Download manifest';
+  link.style.display = 'block';
+  log('Firmware ready. Click "Flash ESP32", then "Connect".');
+  setStatus('wait', 'Firmware ready — flash the board');
+}
+
+/* ── Wire up UI ─────────────────────────────────────────────────────────── */
+document.querySelectorAll('[data-add]').forEach((button) => {
+  button.addEventListener('click', () => addWidget(button.dataset.add));
+});
+
+$('connect-btn').addEventListener('click', connect);
+$('send-btn').addEventListener('click', () => { sendFrame(true); log('Frame sent.'); });
+$('clear-btn').addEventListener('click', () => {
+  state.widgets.forEach((widget) => { widget.visible = false; });
+  markChanged();
+  renderWidgetList();
+  publishCommand({ t: 'clear' });
+  log('Screen cleared. Widgets are hidden — use the eye icon or a "Restore scene" step.');
+});
+$('save-btn').addEventListener('click', () => saveScene());
+$('live').addEventListener('change', (event) => {
+  state.live = event.target.checked;
+  if (state.live) scheduleSend();
+});
+$('grid').addEventListener('change', (event) => {
+  state.grid = event.target.checked;
+  draw();
+});
+
+$('fps').addEventListener('input', (event) => {
+  state.fps = Number(event.target.value) || 8;
+  $('fps-val').textContent = state.fps;
+});
+$('brightness').addEventListener('input', (event) => setBrightness(event.target.value));
+$('display-model').addEventListener('change', (event) => {
+  state.display = event.target.value;
+  applyDisplay();
+  saveSettings();
+  saveScene();
+});
+$('device-id').addEventListener('change', (event) => {
+  state.deviceId = event.target.value.trim().toLowerCase() || newDeviceId();
+  event.target.value = state.deviceId;
+  saveSettings();
+  loadScene();
+  renderScenarios();
+  if (state.client) connect();
+});
+$('drawer-btn').addEventListener('click', () => $('drawer').classList.add('open'));
+$('drawer-close').addEventListener('click', () => $('drawer').classList.remove('open'));
+$('drawer').addEventListener('click', (event) => {
+  if (event.target === $('drawer')) $('drawer').classList.remove('open');
+});
+$('build-btn').addEventListener('click', buildFirmware);
+
+$('scenario-select').addEventListener('change', (event) => {
+  state.scenarioIndex = Number(event.target.value) || 0;
+  renderScenarios();
+  saveScene(true);
+});
+$('scenario-name').addEventListener('input', (event) => {
+  const sc = currentScenario();
+  if (!sc) return;
+  sc.name = event.target.value.slice(0, 40) || 'Scenario';
+  const option = $('scenario-select').options[state.scenarioIndex];
+  if (option) option.textContent = sc.name;
+  saveScene(true);
+});
+$('scenario-trigger').addEventListener('change', (event) => {
+  const sc = currentScenario();
+  if (!sc) return;
+  sc.trigger = event.target.value;
+  if (sc.trigger === 'button' && !sc.button) {
+    const first = state.widgets.find((w) => w.type === 'button');
+    sc.button = first ? first.id : '';
+  }
+  renderScenarios();
+  saveScene(true);
+});
+$('scenario-button').addEventListener('change', (event) => {
+  const sc = currentScenario();
+  if (!sc) return;
+  sc.button = event.target.value;
+  renderStepList();
+  saveScene(true);
+});
+$('dup-scenario').addEventListener('click', () => {
+  const sc = currentScenario();
+  if (!sc) return;
+  const copy = JSON.parse(JSON.stringify(sc));
+  copy.name = (sc.name + ' copy').slice(0, 40);
+  state.scenarios.splice(state.scenarioIndex + 1, 0, copy);
+  state.scenarioIndex += 1;
+  renderScenarios();
+  saveScene(true);
+  log('Scenario copied.');
+});
+$('new-scenario').addEventListener('click', () => {
+  const name = prompt('Scenario name', 'Scenario ' + (state.scenarios.length + 1));
+  if (!name) return;
+  state.scenarios.push({ name: name, blocks: [] });
+  state.scenarioIndex = state.scenarios.length - 1;
+  renderScenarios();
+  saveScene();
+});
+$('del-scenario').addEventListener('click', () => {
+  if (state.scenarios.length <= 1) return;
+  state.scenarios.splice(state.scenarioIndex, 1);
+  state.scenarioIndex = clamp(state.scenarioIndex, 0, state.scenarios.length - 1);
+  renderScenarios();
+  saveScene();
+});
+$('run-scenario').addEventListener('click', runScenario);
+$('stop-scenario').addEventListener('click', stopScenario);
+
+$('export-btn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({
+    display: state.display,
+    widgets: state.widgets,
+    scenarios: state.scenarios,
+    io: state.io
+  }, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'oled-scene-' + state.deviceId + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+});
+$('import-btn').addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.widgets)) throw new Error('no widgets in file');
+      state.widgets = data.widgets;
+      state.scenarios = Array.isArray(data.scenarios) && data.scenarios.length ? data.scenarios : [defaultScenario()];
+      state.scenarioIndex = 0;
+      state.scenarios.forEach(migrateScenario);
+      state.io = Array.isArray(data.io) ? data.io : [];
+      renderIo();
+      if (DISPLAYS[data.display]) { state.display = data.display; $('display-model').value = state.display; }
+      state.selected = null;
+      applyDisplay();
+      renderWidgetList();
+      renderScenarios();
+      renderStepWidgets();
+      renderInspector();
+      saveScene();
+      snapshot();
+      log('Scene imported.');
+    } catch (error) {
+      log('Cannot import this file: ' + error.message);
+    }
+  });
+  input.click();
+});
+
+/* ── Editor core ─────────────────────────────────────────────────────────── */
+function refreshAll() { renderWidgetList(); renderInspector(); renderStepWidgets(); draw(); scheduleSend(); }
+function loadPrefs() {
+  try { state.zoomMode = localStorage.getItem('oled_zoom') || 'fit'; state.color = localStorage.getItem('oled_color') || 'white'; } catch (e) {}
+  if (!COLORS[state.color]) state.color = 'white';
+  $('zoom').value = state.zoomMode;
+  if ($('zoom').value !== state.zoomMode) { state.zoomMode = '4'; $('zoom').value = '4'; }
+  $('oled-color').value = state.color;
+}
+const zoomPx = () => screen.getBoundingClientRect().width / state.w || 1;
+function applyZoom() {
+  const box = $('center');
+  let z = Number(state.zoomMode);
+  if (state.zoomMode === 'fit') z = Math.min(8, Math.max(1, Math.floor(Math.min((box.clientWidth - 80) / state.w, (box.clientHeight - 130) / state.h))));
+  screen.style.width = state.w * z + 'px';
+  draw();
+}
+function placeSel() {
+  const z = zoomPx(), w = cur(), g = $('gridov');
+  g.style.display = state.grid ? 'block' : 'none';
+  const step = (state.snap > 1 ? state.snap : 8) * z;
+  g.style.backgroundSize = step + 'px ' + step + 'px';
+  stage.style.setProperty('--z', z + 'px'); stage.classList.toggle('dots', z >= 3);
+  if (!w || !w.visible) { selBox.style.display = 'none'; $('sel-info').textContent = ''; return; }
+  Object.assign(selBox.style, { display: 'block', left: w.x * z + 'px', top: w.y * z + 'px', width: w.w * z + 'px', height: w.h * z + 'px' });
+  selBox.classList.toggle('locked', !!w.locked);
+  $('sel-info').textContent = w.x + ',' + w.y + ' · ' + w.w + '×' + w.h;
+}
+function syncInsp() {
+  const w = cur();
+  if (!w) return;
+  ['x', 'y', 'w', 'h'].forEach((k) => {
+    const i = document.querySelector('#inspector [data-prop="' + k + '"]');
+    if (i && document.activeElement !== i) i.value = w[k];
+  });
+}
+
+/* history */
+function syncUndo() { $('undo-btn').disabled = hi <= 0; $('redo-btn').disabled = hi >= hist.length - 1; }
+function resetHistory() { hist = [JSON.stringify(state.widgets)]; hi = 0; syncUndo(); }
+function snapshot() {
+  clearTimeout(histTimer);
+  if (state.running) return;
+  const t = JSON.stringify(state.widgets);
+  if (t === hist[hi]) return;
+  hist.length = hi + 1;
+  hist.push(t);
+  if (hist.length > 100) hist.shift();
+  hi = hist.length - 1;
+  syncUndo();
+}
+function goHistory(step) {
+  snapshot();
+  const n = hi + step;
+  if (n < 0 || n >= hist.length) return;
+  hi = n;
+  state.widgets = JSON.parse(hist[hi]);
+  if (!cur()) state.selected = null;
+  refreshAll(); syncUndo(); autosave();
+}
+const undo = () => goHistory(-1), redo = () => goHistory(1);
+
+/* widget actions */
+function dupWidget(w) {
+  const c = JSON.parse(JSON.stringify(w));
+  c.id = uid(w.type[0]); c.x += 4; c.y += 4; c.locked = false;
+  clampWidget(c);
+  state.widgets.splice(state.widgets.indexOf(w) + 1, 0, c);
+  selectWidget(c.id); markChanged(); renderStepWidgets();
+}
+function delWidget(w) {
+  state.widgets = state.widgets.filter((i) => i.id !== w.id);
+  state.selected = null;
+  markChanged(); refreshAll();
+}
+function moveLayer(w, dir) {
+  const i = state.widgets.indexOf(w), j = i + dir;
+  if (j < 0 || j >= state.widgets.length) return;
+  state.widgets.splice(i, 1);
+  state.widgets.splice(j, 0, w);
+  markChanged(); renderWidgetList();
+}
+function alignWidget(w, how) {
+  if (how === 'l') w.x = 0;
+  if (how === 'c') w.x = Math.round((state.w - w.w) / 2);
+  if (how === 'r') w.x = state.w - w.w;
+  if (how === 't') w.y = 0;
+  if (how === 'm') w.y = Math.round((state.h - w.h) / 2);
+  if (how === 'b') w.y = state.h - w.h;
+  markChanged(); renderInspector();
+}
+
+/* export */
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('png-btn').addEventListener('click', () => {
+  const b = packScreen(), k = 8, c = document.createElement('canvas'), stride = (b.w + 7) >> 3;
+  c.width = b.w * k; c.height = b.h * k;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgb(' + (COLORS[state.color] || COLORS.white).join(',') + ')';
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.bytes[y * stride + (x >> 3)] & (1 << (x & 7))) g.fillRect(x * k, y * k, k, k);
+  c.toBlob((blob) => download('oled-' + state.deviceId + '.png', blob));
+});
+$('h-btn').addEventListener('click', () => {
+  const b = packScreen(), out = [], rows = [];
+  for (const v of b.bytes) { let r = 0; for (let i = 0; i < 8; i++) if (v & (1 << i)) r |= 0x80 >> i; out.push('0x' + r.toString(16).padStart(2, '0')); }
+  for (let i = 0; i < out.length; i += 16) rows.push('  ' + out.slice(i, i + 16).join(', '));
+  download('oled_frame.h', new Blob(['// ' + b.w + 'x' + b.h + ' 1-bit frame, MSB first: display.drawBitmap(0, 0, oled_frame, ' + b.w + ', ' + b.h + ', WHITE);\nconst unsigned char oled_frame[] PROGMEM = {\n' + rows.join(',\n') + '\n};\n'], { type: 'text/plain' }));
+  log('C array exported (' + b.bytes.length + ' bytes).');
+});
+
+/* toolbar + keyboard */
+$('undo-btn').addEventListener('click', undo);
+$('redo-btn').addEventListener('click', redo);
+$('zoom').addEventListener('change', (e) => { state.zoomMode = e.target.value; try { localStorage.setItem('oled_zoom', state.zoomMode); } catch (x) {} applyZoom(); });
+$('snap').addEventListener('change', (e) => { state.snap = Number(e.target.value) || 1; placeSel(); });
+$('oled-color').addEventListener('change', (e) => { state.color = e.target.value; try { localStorage.setItem('oled_color', state.color); } catch (x) {} draw(); });
+window.addEventListener('resize', () => { if (state.zoomMode === 'fit') applyZoom(); });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey;
+  if (m && k === 's') { e.preventDefault(); saveScene(); return; }
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (m && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (m && k === 'y') { e.preventDefault(); redo(); return; }
+  const w = cur();
+  if (k === 'escape') { selectWidget(null); return; }
+  if (!w) return;
+  if (m && k === 'd') { e.preventDefault(); dupWidget(w); }
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); delWidget(w); }
+  else if (k.startsWith('arrow') && !w.locked) {
+    e.preventDefault();
+    const st = e.shiftKey ? 8 : 1;
+    if (k === 'arrowleft') w.x -= st;
+    if (k === 'arrowright') w.x += st;
+    if (k === 'arrowup') w.y -= st;
+    if (k === 'arrowdown') w.y += st;
+    clampWidget(w); markChanged(); syncInsp();
+  }
+});
+
+/* ── Start ──────────────────────────────────────────────────────────────── */
+(function start() {
+  let savedId = '';
+  try { savedId = localStorage.getItem('oled_device_id') || ''; } catch (error) {}
+  state.deviceId = /^[a-z0-9][a-z0-9-]{5,23}$/.test(savedId) ? savedId : newDeviceId();
+  $('device-id').value = state.deviceId;
+
+  loadSettings();
+  loadPrefs();
+  applyDisplay();
+  loadScene();
+  renderWidgetList();
+  renderScenarios();
+  renderStepWidgets();
+  renderInspector();
+  draw();
+  saveSettings();
+
+  $('fps-val').textContent = state.fps;
+
+  // Canvas text needs the font file before the first draw.
+  if (document.fonts && document.fonts.load) {
+    Promise.all([
+      document.fonts.load("400 10px OLEDFont"),
+      document.fonts.load("700 13px OLEDFont")
+    ]).then(() => draw()).catch(() => {});
+  }
+
+  log('OLED Studio ready. Connect, then click a widget on the screen to edit it.');
+})();
+</script>
+</body>
+</html>
