@@ -919,7 +919,6 @@ function nativeScrollSpec() {
     if (!w0 || w0.type !== 'text') continue;
     const w = state.rt[w0.id] ? Object.assign({}, w0, state.rt[w0.id]) : w0;
     if (!w.visible || !w.scroll || !w.label) continue;
-    if (w.invert) return null;   // inverse video needs the full raster path
     if (lines.length >= MAX_NATIVE_LINES) return null;
     const label = fmt(w.label);
     if (!label) continue;
@@ -935,23 +934,25 @@ function nativeScrollSpec() {
       if (w.x < o.x + o.w && w.x + w.w > o.x && w.y < o.y + o.h && w.y + w.h > o.y) blocked = true;
     }
     if (blocked) return null;
+    const boxH = Math.round(w.h);
+    if (boxH < 10) return null;   // too short for either board font
+    // The board draws this line with its own bitmap font (12 or 20 px high).
+    // Pick the largest font that fits the rectangle, instead of dropping the
+    // whole scene to the slow raster path when the box is short.
     let size = w.size >= 2 ? 2 : 1;
+    if (size === 2 && boxH < 18) size = 1;
     try {
       // Measure with the same 16 px font the preview uses, otherwise the 13 px
       // fontFor(2) says "it fits" when the 20 px glyphs do not.
       measureCtx.font = textFont(size);
       if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
     } catch (error) {}
-    // The board draws this line with its own bitmap font (12 or 20 px high).
-    // A much shorter rectangle cuts the glyphs, so use the raster path then.
-    // The default text widget is h:18 at size:2, and asking for 20 px sent the
-    // whole default scene down the slow raster path.
-    if (Math.round(w.h) < (size === 2 ? 18 : 12)) return null;
     lines.push({
       text: label,
       x: Math.round(w.x), y: Math.round(w.y),
-      w: Math.max(1, Math.round(w.w)), h: Math.max(1, Math.round(w.h)),
+      w: Math.max(1, Math.round(w.w)), h: Math.max(1, boxH),
       size,
+      invert: w.invert ? true : undefined,
       speed: Math.max(5, Number(w.scrollSpeed) || 30),
       dir: w.scrollDir === 'right' ? 'right' : 'left'
     });
@@ -1033,7 +1034,8 @@ function sendFrame(force) {
   let ok;
   if (rect) {
     const part = packRect(bitmap, rect);
-    ok = publishCommand({ t: 'image', x: rect.x, y: rect.y, w: part.w, h: part.h, data: base64(part.bytes) });
+    // QoS 1: a dropped diff would stay on the screen as ghost pixels.
+    ok = publishCommand({ t: 'image', x: rect.x, y: rect.y, w: part.w, h: part.h, data: base64(part.bytes) }, { qos: 1 });
   } else {
     ok = publishCommand({ t: 'image', w: bitmap.w, h: bitmap.h, data: base64(bitmap.bytes) });
   }
