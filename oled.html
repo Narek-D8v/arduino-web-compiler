@@ -935,6 +935,10 @@ function nativeScrollSpec() {
     measureCtx.font = fontFor(2);
     if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
   } catch (error) {}
+  // The board draws this line with its own bitmap font (12 or 20 px high).
+  // A shorter rectangle would cut the top of the glyphs, so use the raster
+  // path in that case: the picture then matches the preview exactly.
+  if (Math.round(w.h) < (size === 2 ? 20 : 12)) return null;
   return {
     id: w.id,
     text: label,
@@ -1113,9 +1117,29 @@ function renderInspector() {
       '<input type="range" data-prop="value" min="0" max="100" value="' + (widget.value || 0) + '">');
   }
   if (widget.type === 'image') {
+    const o = imageOptions(widget);
+    const choice = (key, items) => '<select data-img="' + key + '">' + items.map((item) =>
+      '<option value="' + item[0] + '"' + (o[key] === item[0] ? ' selected' : '') + '>' + item[1] + '</option>').join('') + '</select>';
+    const slider = (key, label, min, max, step) =>
+      '<div class="field"><label for="img-' + key + '">' + label + ' <b id="img-' + key + '-val">' + o[key] + '</b></label>' +
+      '<input id="img-' + key + '" type="range" data-img="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + o[key] + '"></div>';
+    const tick = (key, label) =>
+      '<label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" data-img="' + key + '"' +
+      (o[key] ? ' checked' : '') + '> ' + label + '</label>';
     html += '<button class="btn sm" id="pick-image">Choose image…</button>' +
       '<input type="file" id="image-input" accept="image/*" style="display:none">' +
-      '<p class="hint">' + (widget.bitmap ? widget.bitmap.w + '×' + widget.bitmap.h + ' bitmap' : 'No image loaded') + '</p>';
+      '<p class="hint" id="img-hint">' + (widget.bitmap ? widget.bitmap.w + '×' + widget.bitmap.h + ' bitmap' : 'No image loaded') + '</p>' +
+      fieldHtml('Placement', choice('fit', [['fit', 'Fit inside (nothing cut)'], ['cover', 'Fill, crop the edges'], ['stretch', 'Stretch']])) +
+      fieldHtml('Crop anchor', choice('align', [['center', 'Center'], ['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']])) +
+      fieldHtml('Dithering', choice('dither', [['floyd', 'Floyd–Steinberg'], ['atkinson', 'Atkinson'], ['stucki', 'Stucki'], ['jarvis', 'Jarvis'], ['burkes', 'Burkes'], ['sierra', 'Sierra'], ['bayer4', 'Bayer 4×4'], ['bayer8', 'Bayer 8×8'], ['blue', 'Blue noise'], ['none', 'None (threshold)']])) +
+      fieldHtml('Empty area', choice('background', [['black', 'Black'], ['white', 'White']])) +
+      slider('brightness', 'Brightness', -100, 100, 1) +
+      slider('contrast', 'Contrast', -100, 100, 1) +
+      slider('detail', 'Sharpen', 0, 200, 5) +
+      slider('threshold', 'Threshold', 0, 255, 1) +
+      slider('strength', 'Dither strength', 0, 200, 5) +
+      tick('autoLevels', 'Auto levels') +
+      tick('invert', 'Invert');
   }
   html += '<div class="grid2">' + number('x', 'X', 0, state.w) + number('y', 'Y', 0, state.h) + '</div>';
   html += '<div class="grid2">' + number('w', 'Width', 1, state.w) + number('h', 'Height', 1, state.h) + '</div>';
@@ -1141,9 +1165,30 @@ function renderInspector() {
         if (label) label.textContent = value;
       }
       clampWidget(widget);
+      // A resized picture is converted again, so it fills the new rectangle.
+      if (widget.type === 'image' && (key === 'w' || key === 'h') && widget.bitmap) {
+        rebuildWidgetBitmap(widget, (ok) => { if (ok) markChanged(); });
+      }
       markChanged();
       renderWidgetList();
       syncAnim();
+    });
+  });
+
+  box.querySelectorAll('[data-img]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const key = input.dataset.img;
+      let value = input.value;
+      if (input.type === 'checkbox') value = input.checked;
+      else if (input.type === 'range') value = Number(value);
+      widget.img = Object.assign(imageOptions(widget), { [key]: value });
+      const badge = $('img-' + key + '-val');
+      if (badge) badge.textContent = value;
+      rebuildWidgetBitmap(widget, (ok) => {
+        if (ok) { markChanged(); return; }
+        const hint = $('img-hint');
+        if (hint) hint.textContent = 'No image source — choose the file again';
+      });
     });
   });
 
@@ -1176,38 +1221,338 @@ function clampWidget(widget) {
   widget.y = clamp(Math.round(widget.y), -widget.h + 1, state.h - 1);
 }
 
+/* ── Image conversion ─────────────────────────────────────────────────────
+   The picture first fills the widget rectangle (fit, fill or stretch), then
+   it is turned into a 1-bit bitmap: brightness, contrast, sharpening, auto
+   levels, threshold and a dithering choice, as on the standalone OLED page.
+   The original file is kept, so every setting can be changed again later. */
+const IMG_DEFAULTS = {
+  fit: 'fit',              // fit | cover | stretch
+  align: 'center',         // crop anchor: center | top | bottom | left | right
+  background: 'black',     // colour of the empty area
+  brightness: 0,           // -100..100
+  contrast: 0,             // -100..100
+  detail: 0,               // 0..200 % sharpening
+  autoLevels: false,
+  threshold: 128,          // 0..255
+  dither: 'floyd',         // none | floyd | atkinson | stucki | jarvis | burkes | sierra | bayer4 | bayer8 | blue
+  strength: 100,           // 0..200 %
+  invert: false
+};
+const DITHER_KERNELS = {
+  floyd: [[1, 0, 7 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16], [1, 1, 1 / 16]],
+  atkinson: [[1, 0, 1 / 8], [2, 0, 1 / 8], [-1, 1, 1 / 8], [0, 1, 1 / 8], [1, 1, 1 / 8], [0, 2, 1 / 8]],
+  stucki: [
+    [1, 0, 8 / 42], [2, 0, 4 / 42],
+    [-2, 1, 2 / 42], [-1, 1, 4 / 42], [0, 1, 8 / 42], [1, 1, 4 / 42], [2, 1, 2 / 42],
+    [-2, 2, 1 / 42], [-1, 2, 2 / 42], [0, 2, 4 / 42], [1, 2, 2 / 42], [2, 2, 1 / 42]
+  ],
+  jarvis: [
+    [1, 0, 7 / 48], [2, 0, 5 / 48],
+    [-2, 1, 3 / 48], [-1, 1, 5 / 48], [0, 1, 7 / 48], [1, 1, 5 / 48], [2, 1, 3 / 48],
+    [-2, 2, 1 / 48], [-1, 2, 3 / 48], [0, 2, 5 / 48], [1, 2, 3 / 48], [2, 2, 1 / 48]
+  ],
+  burkes: [
+    [1, 0, 8 / 32], [2, 0, 4 / 32],
+    [-2, 1, 2 / 32], [-1, 1, 4 / 32], [0, 1, 8 / 32], [1, 1, 4 / 32], [2, 1, 2 / 32]
+  ],
+  sierra: [
+    [1, 0, 5 / 32], [2, 0, 3 / 32],
+    [-2, 1, 2 / 32], [-1, 1, 4 / 32], [0, 1, 5 / 32], [1, 1, 4 / 32], [2, 1, 2 / 32],
+    [-1, 2, 2 / 32], [0, 2, 3 / 32], [1, 2, 2 / 32]
+  ]
+};
+
+function imageOptions(widget) {
+  return Object.assign({}, IMG_DEFAULTS, (widget && widget.img) || {});
+}
+
+function adjustLevel(value, brightness, contrast) {
+  const b = clamp(Number(brightness) || 0, -100, 100) * 2.55;
+  const c = clamp(clamp(Number(contrast) || 0, -100, 100) * 2.55, -250, 250);
+  const factor = (259 * (c + 255)) / (255 * (259 - c));
+  return clamp(factor * (value - 128) + 128 + b, 0, 255);
+}
+
+function autoLevels(gray) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[Math.round(clamp(gray[i], 0, 255))]++;
+  const clip = Math.max(1, Math.floor(gray.length * 0.005));
+  let lo = 0, acc = 0;
+  for (; lo < 256; lo++) { acc += hist[lo]; if (acc >= clip) break; }
+  let hi = 255;
+  acc = 0;
+  for (; hi >= 0; hi--) { acc += hist[hi]; if (acc >= clip) break; }
+  if (hi <= lo) return;
+  const scale = 255 / (hi - lo);
+  for (let i = 0; i < gray.length; i++) gray[i] = clamp((gray[i] - lo) * scale, 0, 255);
+}
+
+function unsharpMask(gray, w, h, amount) {
+  const src = gray.slice();
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let sum = 0, count = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= w) continue;
+          sum += src[ny * w + nx];
+          count++;
+        }
+      }
+      const i = y * w + x;
+      gray[i] = clamp(src[i] + amount * (src[i] - sum / count), 0, 255);
+    }
+  }
+}
+
+let bayerCache = {};
+function bayerMatrix(n) {
+  if (bayerCache[n]) return bayerCache[n];
+  let matrix = [[0]];
+  for (let size = 2; size <= n; size *= 2) {
+    const half = matrix, next = [];
+    for (let y = 0; y < size; y++) next.push(new Array(size).fill(0));
+    for (let y = 0; y < size / 2; y++) {
+      for (let x = 0; x < size / 2; x++) {
+        const v = half[y][x] * 4;
+        next[y][x] = v;
+        next[y][x + size / 2] = v + 2;
+        next[y + size / 2][x] = v + 3;
+        next[y + size / 2][x + size / 2] = v + 1;
+      }
+    }
+    matrix = next;
+  }
+  bayerCache[n] = matrix;
+  return matrix;
+}
+
+let blueNoiseMask = null;
+function getBlueNoiseMask() {
+  if (blueNoiseMask) return blueNoiseMask;
+  const size = 64, total = size * size;
+  let seed = 0x0de10caf;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const energy = new Float32Array(total);
+  for (let i = 0; i < total; i++) energy[i] = random() * 1e-4;
+  const kernel = [];
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) kernel.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / 4.5)]);
+  }
+  blueNoiseMask = new Float32Array(total);
+  for (let added = 0; added < total; added++) {
+    let best = 0, bestValue = Infinity;
+    for (let i = 0; i < total; i++) {
+      if (energy[i] < bestValue) { bestValue = energy[i]; best = i; }
+    }
+    blueNoiseMask[best] = added / (total - 1);
+    const cx = best % size, cy = (best / size) | 0;
+    for (const [dx, dy, weight] of kernel) {
+      energy[((cy + dy + size) % size) * size + ((cx + dx + size) % size)] += weight;
+    }
+    energy[best] = Infinity;
+  }
+  return blueNoiseMask;
+}
+
+function ditherToMono(gray, w, h, options) {
+  const o = options;
+  const strength = clamp(Number(o.strength) || 0, 0, 200) / 100;
+  const threshold = clamp(Number(o.threshold) || 0, 0, 255);
+  const algo = o.dither || 'floyd';
+  const mono = new Uint8Array(w * h);
+
+  if (algo === 'none') {
+    for (let i = 0; i < mono.length; i++) mono[i] = gray[i] >= threshold ? 1 : 0;
+  } else if (algo === 'bayer4' || algo === 'bayer8') {
+    const size = algo === 'bayer4' ? 4 : 8;
+    const matrix = bayerMatrix(size);
+    const levels = size * size - 1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const bias = (matrix[y % size][x % size] / levels - 0.5) * 200 * strength;
+        mono[y * w + x] = gray[y * w + x] >= threshold + bias ? 1 : 0;
+      }
+    }
+  } else if (algo === 'blue') {
+    const mask = getBlueNoiseMask();
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const bias = (mask[(y & 63) * 64 + (x & 63)] - 0.5) * 200 * strength;
+        mono[y * w + x] = gray[y * w + x] >= threshold + bias ? 1 : 0;
+      }
+    }
+  } else {
+    const kernel = DITHER_KERNELS[algo] || DITHER_KERNELS.floyd;
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        const oldValue = gray[idx];
+        const newValue = oldValue >= threshold ? 255 : 0;
+        mono[idx] = newValue ? 1 : 0;
+        const error = (oldValue - newValue) * strength;
+        if (!error) continue;
+        for (const [dx, dy, weight] of kernel) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= w || ny >= h) continue;
+          gray[ny * w + nx] += error * weight;
+        }
+      }
+    }
+  }
+
+  if (o.invert) for (let i = 0; i < mono.length; i++) mono[i] = mono[i] ? 0 : 1;
+  return mono;
+}
+
+/* Draw the picture into a w×h canvas and keep every pixel inside it. */
+function convertImageToBitmap(img, w, h, rawOptions) {
+  const o = Object.assign({}, IMG_DEFAULTS, rawOptions || {});
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.fillStyle = o.background === 'white' ? '#fff' : '#000';
+  context.fillRect(0, 0, w, h);
+
+  let dw = w, dh = h;
+  if (o.fit !== 'stretch') {
+    const scale = o.fit === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
+    dw = Math.max(1, Math.round(iw * scale));
+    dh = Math.max(1, Math.round(ih * scale));
+  }
+  let dx = Math.round((w - dw) / 2), dy = Math.round((h - dh) / 2);
+  if (o.align === 'top') dy = 0;
+  else if (o.align === 'bottom') dy = h - dh;
+  else if (o.align === 'left') dx = 0;
+  else if (o.align === 'right') dx = w - dw;
+  context.drawImage(img, dx, dy, dw, dh);
+
+  const pixels = context.getImageData(0, 0, w, h).data;
+  const fill = o.background === 'white' ? 255 : 0;
+  let gray = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+    const alpha = pixels[p + 3] / 255;
+    const r = pixels[p] * alpha + fill * (1 - alpha);
+    const g = pixels[p + 1] * alpha + fill * (1 - alpha);
+    const b = pixels[p + 2] * alpha + fill * (1 - alpha);
+    gray[i] = adjustLevel(0.2126 * r + 0.7152 * g + 0.0722 * b, o.brightness, o.contrast);
+  }
+  const detail = clamp(Number(o.detail) || 0, 0, 200) / 100;
+  if (detail > 0) unsharpMask(gray, w, h, detail);
+  if (o.autoLevels) autoLevels(gray);
+
+  const mono = ditherToMono(gray, w, h, o);
+  const stride = (w + 7) >> 3;
+  const bytes = new Uint8Array(stride * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (mono[y * w + x]) bytes[y * stride + (x >> 3)] |= 1 << (x & 7);
+    }
+  }
+  return { w: w, h: h, bytes: Array.from(bytes) };
+}
+
+/* The chosen file is kept in memory and in browser storage, so the picture
+   can be re-tuned after a page reload without picking the file again. */
+const imgSources = new Map();
+const imgLoading = new Map();
+const storedImageKey = (id) => 'oled_img_' + id;
+
+function getImageSource(widget) {
+  if (imgSources.has(widget.id)) return Promise.resolve(imgSources.get(widget.id));
+  if (imgLoading.has(widget.id)) return imgLoading.get(widget.id);
+  let dataUrl = '';
+  try { dataUrl = localStorage.getItem(storedImageKey(widget.id)) || ''; } catch (error) { dataUrl = ''; }
+  if (!dataUrl) return Promise.resolve(null);
+  const task = new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => { imgSources.set(widget.id, image); resolve(image); };
+    image.onerror = () => resolve(null);
+    image.src = dataUrl;
+  }).then((image) => { imgLoading.delete(widget.id); return image; });
+  imgLoading.set(widget.id, task);
+  return task;
+}
+
+function storeImageSource(widget, image) {
+  imgSources.set(widget.id, image);
+  try {
+    const limit = 512;
+    const iw = image.naturalWidth || image.width;
+    const ih = image.naturalHeight || image.height;
+    const scale = Math.min(1, limit / Math.max(iw, ih));
+    const cw = Math.max(1, Math.round(iw * scale));
+    const ch = Math.max(1, Math.round(ih * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, cw, ch);
+    const data = context.getImageData(0, 0, cw, ch).data;
+    let transparent = false;
+    for (let i = 3; i < data.length; i += 4 * 5) {
+      if (data[i] < 250) { transparent = true; break; }
+    }
+    const url = transparent ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86);
+    localStorage.setItem(storedImageKey(widget.id), url);
+  } catch (error) {
+    // Storage full or blocked: the picture still works until the page reloads.
+  }
+}
+
+/* Rebuild the 1-bit bitmap of one widget from its source picture. */
+function rebuildWidgetBitmap(widget, done) {
+  getImageSource(widget).then((image) => {
+    if (!image) { if (done) done(false); return; }
+    const w = clamp(Math.round(widget.w) || 1, 1, state.w);
+    const h = clamp(Math.round(widget.h) || 1, 1, state.h);
+    widget.bitmap = convertImageToBitmap(image, w, h, imageOptions(widget));
+    const hint = $('img-hint');
+    if (hint && state.selected === widget.id) hint.textContent = widget.bitmap.w + '×' + widget.bitmap.h + ' bitmap';
+    if (done) done(true);
+  });
+}
+
+function restoreImageSources() {
+  const seen = new Set();
+  const scenes = state.widgets.concat(...state.costumes.map((costume) => costume.widgets || []));
+  for (const widget of scenes) {
+    if (!widget || widget.type !== 'image' || seen.has(widget.id)) continue;
+    seen.add(widget.id);
+    if (!widget.bitmap) continue;
+    rebuildWidgetBitmap(widget, (ok) => { if (ok) { draw(); scheduleSend(); } });
+  }
+}
+
 function loadImageIntoWidget(widget, file) {
   const url = URL.createObjectURL(file);
   const image = new Image();
   image.onload = () => {
     URL.revokeObjectURL(url);
-    const maxW = Math.min(widget.w || image.width, state.w);
-    const maxH = Math.min(widget.h || image.height, state.h);
-    const work = document.createElement('canvas');
-    work.width = maxW;
-    work.height = maxH;
-    const context = work.getContext('2d', { willReadFrequently: true });
-    const scale = Math.max(maxW / image.width, maxH / image.height);
-    const dw = image.width * scale;
-    const dh = image.height * scale;
-    context.fillStyle = '#000';
-    context.fillRect(0, 0, maxW, maxH);
-    context.drawImage(image, (maxW - dw) / 2, (maxH - dh) / 2, dw, dh);
-    const pixels = context.getImageData(0, 0, maxW, maxH).data;
-    const stride = (maxW + 7) >> 3;
-    const bytes = new Uint8Array(stride * maxH);
-    for (let y = 0; y < maxH; y++) {
-      for (let x = 0; x < maxW; x++) {
-        const i = (y * maxW + x) * 4;
-        const luminance = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
-        const threshold = ((y & 3) === 0 || (x & 3) === 0) ? 110 : 140;
-        if (luminance > threshold) bytes[y * stride + (x >> 3)] |= 1 << (x & 7);
-      }
-    }
-    widget.bitmap = { w: maxW, h: maxH, bytes: Array.from(bytes) };
-    renderInspector();
-    markChanged();
-    log('Image added to the scene.');
+    storeImageSource(widget, image);
+    widget.img = imageOptions(widget);
+    rebuildWidgetBitmap(widget, (ok) => {
+      if (!ok) { log('Cannot convert this image.'); return; }
+      renderInspector();
+      markChanged();
+      log('Image converted: ' + widget.bitmap.w + '×' + widget.bitmap.h + '.');
+    });
   };
   image.onerror = () => {
     URL.revokeObjectURL(url);
@@ -3101,6 +3446,7 @@ window.addEventListener('keydown', (e) => {
   renderScenarios();
   renderStepWidgets();
   renderInspector();
+  restoreImageSources();
   draw();
   saveSettings();
 

@@ -116,7 +116,7 @@ What the page has:
 - toolbar with the device ID, connection state, brightness and update-rate sliders, zoom, snap and screen colour;
 - screen editor: click a widget to select it, drag it to move it, drag a corner to resize, click a button or LED to press it;
 - widgets: text, button, slider, LED, progress bar, box, line and image;
-- image import: the page converts the picture to the 1-bit bitmap of the selected display;
+- image import: the page converts the picture to the 1-bit bitmap of the selected display. The picture can be fitted inside the widget (nothing cut), filled with cropping, or stretched. It has brightness, contrast, sharpening, auto levels, threshold and dither strength sliders, and a choice of dithering: Floyd–Steinberg, Atkinson, Stucki, Jarvis, Burkes, Sierra, Bayer 4×4, Bayer 8×8, blue noise or a plain threshold. The file is kept in the browser, so the settings can be changed again after a reload;
 - blocks tab: Scratch-like blocks (wait, forever, repeat, if, wait until, set/change variable, set pin, set widget, hide/show all, log);
 - scenarios: each one has a name and a start condition — Run button, a screen button, device connect, or repeat until Stop;
 - undo / redo, duplicate and align tools;
