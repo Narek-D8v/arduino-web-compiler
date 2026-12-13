@@ -891,11 +891,12 @@ function base64(bytes) {
   return btoa(text);
 }
 
-function publishCommand(command) {
+function publishCommand(command, opts) {
   const client = state.client;
   if (!client || !client.connected) return false;
   if (state.connectedId !== state.deviceId) return false;
-  client.publish('oled/' + state.deviceId + '/cmd', JSON.stringify(command), { qos: 0 });
+  client.publish('oled/' + state.deviceId + '/cmd', JSON.stringify(command),
+                Object.assign({ qos: 0 }, opts || {}));
   return true;
 }
 
@@ -932,13 +933,16 @@ function nativeScrollSpec() {
   }
   let size = w.size >= 2 ? 2 : 1;
   try {
-    measureCtx.font = fontFor(2);
+    // Measure with the same 16 px font the preview uses, otherwise the 13 px
+    // fontFor(2) says "it fits" when the 20 px glyphs do not.
+    measureCtx.font = textFont(size);
     if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
   } catch (error) {}
   // The board draws this line with its own bitmap font (12 or 20 px high).
-  // A shorter rectangle would cut the top of the glyphs, so use the raster
-  // path in that case: the picture then matches the preview exactly.
-  if (Math.round(w.h) < (size === 2 ? 20 : 12)) return null;
+  // A much shorter rectangle cuts the glyphs, so use the raster path then.
+  // The default text widget is h:18 at size:2, and asking for 20 px sent the
+  // whole default scene down the slow raster path.
+  if (Math.round(w.h) < (size === 2 ? 18 : 12)) return null;
   return {
     id: w.id,
     text: label,
@@ -979,7 +983,7 @@ function sendFrame(force) {
     const ok = publishCommand({
       t: 'scroll', text: nat.text, x: nat.x, y: nat.y, w: nat.w, h: nat.h,
       size: nat.size, speed: nat.speed, dir: nat.dir, bg: base64(bg.bytes)
-    });
+    }, { qos: 1 });   // one message, so make the delivery reliable
     state.lastSent = Date.now();
     if (ok) {
       state.nativeKey = key;
@@ -1011,7 +1015,9 @@ function sendFrame(force) {
     }
     const area = bitmap.w * bitmap.h;
     // Big change or a periodic keyframe: send the whole frame.
-    if (rect.w * rect.h > area * 0.6 || now - (state.lastFullAt || 0) > 5000) rect = null;
+    // A lost diff leaves a ghost on the display until the next keyframe, so
+    // keep the keyframe short: at 8 fps a ghost lives about a second.
+    if (rect.w * rect.h > area * 0.6 || now - (state.lastFullAt || 0) > 1000) rect = null;
   }
   let ok;
   if (rect) {
