@@ -9,11 +9,12 @@
  * oled/<DEVICE_ID>/cmd .
  *
  * Commands (JSON):
- *   {"t":"text","text":"Hello","size":1,"speed":40}   scrolling text
+ *   {"t":"text","text":"Hello","size":1,"speed":40,"dir":"left"}
+ *       scrolling text, full screen. `speed` is pixels per second.
  *   {"t":"scroll","text":"Hello","x":0,"y":20,"w":128,"h":16,
  *    "size":1,"speed":30,"dir":"left","bg":"<base64 XBM>"}
  *       native scroll: the board keeps the background and moves the text
- *       locally, so no animation frames have to travel over MQTT
+ *       locally. `speed` is pixels per second.
  *   {"t":"image","w":128,"h":64,"data":"<base64 XBM>"} 1-bit image
  *   {"t":"clear"}                                   blank screen
  *   {"t":"brightness","v":128}                      contrast 0..255
@@ -23,9 +24,10 @@
  * Status topic: oled/<DEVICE_ID>/status  (retained)
  * Last will:    {"online":false}         (retained)
  *
- * Wi-Fi watchdog: loop() retries the station every 20 s while it is offline.
- * After about 60 s the board opens the "OLED-<id>" hotspot again, and it
- * closes that hotspot by itself when the router comes back.
+ * Wi-Fi watchdog: while the station is offline, WiFi.reconnect() is tried
+ * three times, every 20 s. After that (≈ 80 s without the router) the board
+ * opens the "OLED-<id>" hotspot again. The portal keeps retrying the station
+ * every 20 s, and closes itself as soon as the router comes back.
  */
 
 #include <WiFi.h>
@@ -56,7 +58,12 @@
 #define DEVICE_ID "unset"
 #endif
 
-#define FW_VERSION "1.0.1"
+// Set to 0 if oled.updateDisplayArea() is unstable on your panel.
+#ifndef USE_PARTIAL_UPDATE
+#define USE_PARTIAL_UPDATE 1
+#endif
+
+#define FW_VERSION "1.0.2"
 
 #if OLED_KIND == 1
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
@@ -80,30 +87,42 @@ ScreenMode mode = MODE_IDLE;
 static uint8_t imageBuf[(OLED_W / 8) * OLED_H];
 bool imageReady = false;   // internal buffer holds a complete frame
 
-// Native scroll: a static background plus one text line moved by the board.
+// ── native scroll state (shared by MODE_TEXT and MODE_SCROLL) ─────────────
 static uint8_t bgBuf[(OLED_W / 8) * OLED_H];
 int scrollRectX = 0, scrollRectY = 0, scrollRectW = OLED_W, scrollRectH = OLED_H;
 int8_t scrollDir = -1;          // -1 = left, +1 = right
-uint16_t scrollSpeed = 30;      // pixels per second
+uint16_t scrollSpeed = 30;      // pixels per second, both modes
 unsigned long scrollStartAt = 0;
+unsigned long lastScrollAt = 0;
 
 char scrollText[200] = "";
 uint8_t scrollFontSize = 1;
-int scrollX = OLED_W;
-uint16_t scrollStepMs = 40;
-unsigned long lastScrollAt = 0;
-bool dirty = true;
+int scrollWidth = 0;
+int scrollX = 0x7FFFFFFF;       // last painted position, for change detection
 
+// ── bookkeeping ───────────────────────────────────────────────────────────
 unsigned long lastStatusAt = 0;
+unsigned long lastHeartbeatTryAt = 0;
 unsigned long lastMqttTry = 0;
 
-// Watchdog: if the router stays away, try again, then open the setup page.
+// Wi-Fi watchdog.
 unsigned long wifiLostAt = 0;
 uint8_t wifiRetries = 0;
-static const unsigned long WIFI_RETRY_MS = 20000;   // wait per attempt
-static const uint8_t WIFI_RETRY_LIMIT = 3;          // ~60 s, then setup page
+static const unsigned long WIFI_RETRY_MS = 20000;
+static const uint8_t WIFI_RETRY_LIMIT = 3;
 
-int scrollWidth = 0;
+// Portal: retry the station periodically so the hotspot closes by itself
+// when the router comes back.
+static unsigned long lastPortalReconnectAt = 0;
+static const unsigned long PORTAL_RECONNECT_MS = 20000;
+
+// Cached MQTT credentials (loaded once; prefs is slow and NVS flashes).
+static String mqttUser;
+static String mqttPass;
+static bool mqttCredsLoaded = false;
+
+// One document for all messages (ArduinoJson reuses capacity between parses).
+static JsonDocument doc;
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -111,9 +130,9 @@ static int b64Value(char c) {
   if (c >= 'A' && c <= 'Z') return c - 'A';
   if (c >= 'a' && c <= 'z') return c - 'a' + 26;
   if (c >= '0' && c <= '9') return c - '0' + 52;
-  if (c == '+') return 62;
-  if (c == '/') return 63;
-  return -1;
+  if (c == '+' || c == '-') return 62;   // accept URL-safe alphabet too
+  if (c == '/' || c == '_') return 63;
+  return -1;                              // '=', whitespace, junk are skipped
 }
 
 static size_t base64Decode(const char *in, uint8_t *out, size_t maxLen) {
@@ -145,61 +164,109 @@ static void drawIdleScreen(const char *line1, const char *line2) {
   oled.drawUTF8(0, 14, line1 ? line1 : "OLED Control");
   if (line2 && *line2) oled.drawUTF8(0, 30, line2);
   oled.sendBuffer();
-  dirty = false;
 }
 
 // ── MQTT ───────────────────────────────────────────────────────────────────
 
-static void publishStatus(const char *event) {
+// Publish a status message. Returns true only if the message actually
+// reached the socket. `lastStatusAt` is bumped only on success, so a failed
+// publish does not postpone the next heartbeat attempt forever.
+static bool publishStatus(const char *event) {
+  // Copy `event` first: it may point into the incoming payload buffer, and
+  // mqtt.publish() below reuses that same buffer to build the outgoing frame.
+  char eventCopy[24];
+  size_t tlen = event ? strlen(event) : 0;
+  if (tlen >= sizeof(eventCopy)) tlen = sizeof(eventCopy) - 1;
+  if (tlen) memcpy(eventCopy, event, tlen);
+  eventCopy[tlen] = 0;
+
+  if (!mqtt.connected()) return false;
+
   char buffer[220];
   snprintf(buffer, sizeof(buffer),
            "{\"online\":true,\"mode\":\"%s\",\"event\":\"%s\",\"ip\":\"%s\",\"w\":%d,\"h\":%d,\"fw\":\"%s\"}",
            mode == MODE_TEXT ? "text" : (mode == MODE_IMAGE ? "image" : (mode == MODE_SCROLL ? "scroll" : "idle")),
-           event ? event : "", WiFi.localIP().toString().c_str(),
+           eventCopy, WiFi.localIP().toString().c_str(),
            (int)OLED_W, (int)OLED_H, FW_VERSION);
-  mqtt.publish(statusTopic, buffer, true);
+
+  if (!mqtt.publish(statusTopic, buffer, true)) return false;
   lastStatusAt = millis();
+  return true;
 }
 
-// Draw the scrolling line over the stored background. `full` repaints the
-// whole panel; otherwise only the text band's 8x8 tiles are pushed over I2C.
+// Position of the scrolling line, computed from wall-clock time so a skipped
+// loop iteration never slows the animation down. 64-bit multiply avoids
+// overflow after ~6 h at 200 px/s.
+static int computeScrollX(unsigned long now) {
+  if (scrollWidth <= 0) return 0;
+  long containerW, leftEdge, rightEdge, gap;
+  if (mode == MODE_SCROLL) {
+    containerW = scrollRectW;
+    leftEdge = scrollRectX;
+    rightEdge = scrollRectX + scrollRectW;
+    gap = 16;
+  } else {
+    containerW = OLED_W;
+    leftEdge = 0;
+    rightEdge = OLED_W;
+    gap = 0;
+  }
+  long span = containerW + scrollWidth + gap;
+  if (span <= 0) span = 1;
+  uint64_t elapsed = (uint64_t)(now - scrollStartAt);
+  long dist = (long)((elapsed * (uint64_t)scrollSpeed / 1000ULL) % (uint64_t)span);
+  if (scrollDir < 0) {
+    return (int)(rightEdge - dist);
+  }
+  return (int)(leftEdge - scrollWidth + dist);
+}
+
+// Draw the scrolling line, either as a full-screen repaint or as a partial
+// update of just the text band. `full` is honoured only in MODE_SCROLL;
+// MODE_TEXT always repaints the whole panel because the text crosses it.
 static void paintScroll(bool full) {
   if (scrollWidth <= 0) return;
-  long span = (long)scrollRectW + (long)scrollWidth + 16;
-  if (span <= 0) span = 1;
-  unsigned long elapsed = millis() - scrollStartAt;
-  long dist = (long)((elapsed * (unsigned long)scrollSpeed) / 1000UL) % span;
-  int xPos = scrollDir < 0 ? (scrollRectX + scrollRectW - (int)dist)
-                           : (scrollRectX - scrollWidth + (int)dist);
-  scrollX = xPos;
+  scrollX = computeScrollX(millis());
 
-  oled.clearBuffer();
-  oled.drawXBM(0, 0, OLED_W, OLED_H, bgBuf);
   setFont(scrollFontSize);
   int ascent = oled.getAscent();
   int descent = oled.getDescent();
-  if (descent < 0) descent = -descent;   // u8g2 stores the descent as negative
+  if (descent < 0) descent = -descent;
   int textHeight = ascent + descent;
-  // Centre the line only when its whole glyph box fits the rectangle. Text
-  // taller than the rectangle is pinned to the top edge, so the top of the
-  // letters is never cut off by the clip window.
+
+  if (mode == MODE_TEXT) {
+    int top = (OLED_H - textHeight) / 2;
+    if (top < 0) top = 0;
+    int baseline = top + ascent;
+    oled.clearBuffer();
+    oled.drawUTF8(scrollX, baseline, scrollText);
+    oled.sendBuffer();
+    return;
+  }
+
+  oled.clearBuffer();
+  oled.drawXBM(0, 0, OLED_W, OLED_H, bgBuf);
   int top = scrollRectY;
   if (textHeight < scrollRectH) top += (scrollRectH - textHeight) / 2;
   int baseline = top + ascent;
   oled.setClipWindow(scrollRectX, scrollRectY,
                      scrollRectX + scrollRectW - 1, scrollRectY + scrollRectH - 1);
-  oled.drawUTF8(xPos, baseline, scrollText);
+  oled.drawUTF8(scrollX, baseline, scrollText);
   oled.setMaxClipWindow();
 
   if (full) {
     oled.sendBuffer();
-  } else {
-    uint8_t tx = (uint8_t)(scrollRectX / 8);
-    uint8_t ty = (uint8_t)(scrollRectY / 8);
-    uint8_t tw = (uint8_t)(((scrollRectX + scrollRectW + 7) / 8) - tx);
-    uint8_t th = (uint8_t)(((scrollRectY + scrollRectH + 7) / 8) - ty);
-    oled.updateDisplayArea(tx, ty, tw, th);
+    return;
   }
+#if USE_PARTIAL_UPDATE
+  uint8_t tx = (uint8_t)(scrollRectX / 8);
+  uint8_t ty = (uint8_t)(scrollRectY / 8);
+  uint8_t tw = (uint8_t)(((scrollRectX + scrollRectW + 7) / 8) - tx);
+  uint8_t th = (uint8_t)(((scrollRectY + scrollRectH + 7) / 8) - ty);
+  oled.updateDisplayArea(tx, ty, tw, th);
+#else
+  oled.sendBuffer();
+#endif
 }
 
 static void applyText(JsonDocument &doc) {
@@ -209,29 +276,37 @@ static void applyText(JsonDocument &doc) {
   memcpy(scrollText, text, len);
   scrollText[len] = 0;
   if (!len) {
-    mode = MODE_IDLE;
     drawIdleScreen("OLED Control", "Text cleared");
     return;
   }
   scrollFontSize = doc["size"] | 1;
   if (scrollFontSize > 2) scrollFontSize = 2;
+
   int speed = doc["speed"] | 40;
-  if (speed < 10) speed = 10;
-  if (speed > 200) speed = 200;
-  scrollStepMs = (uint16_t)speed;
-  scrollX = OLED_W;
-  lastScrollAt = 0;
+  if (speed < 5) speed = 5;
+  if (speed > 500) speed = 500;
+
+  const char *dir = doc["dir"] | "left";
+  scrollDir = (!strcmp(dir, "right")) ? 1 : -1;
+
   mode = MODE_TEXT;
   imageReady = false;
-  dirty = true;
 
-  // The text does not change while it scrolls: measure it once.
   setFont(scrollFontSize);
   scrollWidth = oled.getUTF8Width(scrollText);
+  // Long messages used to get a 2x speedup; keep that behaviour so their
+  // perceived pace stays the same after the px/s unification.
+  if (scrollWidth > OLED_W * 2) {
+    speed *= 2;
+    if (speed > 1000) speed = 1000;
+  }
+  scrollSpeed = (uint16_t)speed;
+
+  scrollStartAt = millis();
+  lastScrollAt = millis();
+  paintScroll(true);   // immediate first paint
 }
 
-// Native scroll command: background in `bg`, one scrolling line in the
-// rectangle x/y/w/h. The board animates it locally at display refresh speed.
 static void applyScroll(JsonDocument &doc) {
   const char *text = doc["text"] | "";
   size_t len = strlen(text);
@@ -239,14 +314,16 @@ static void applyScroll(JsonDocument &doc) {
   memcpy(scrollText, text, len);
   scrollText[len] = 0;
   if (!len) {
-    mode = MODE_IDLE;
     drawIdleScreen("OLED Control", "Text cleared");
     return;
   }
 
   const char *bg = doc["bg"] | "";
   size_t written = base64Decode(bg, bgBuf, sizeof(bgBuf));
-  if (written < sizeof(bgBuf)) return;   // a complete background is required
+  if (written < sizeof(bgBuf)) {
+    publishStatus("bad-bg");
+    return;
+  }
 
   scrollFontSize = doc["size"] | 1;
   if (scrollFontSize > 2) scrollFontSize = 2;
@@ -274,20 +351,14 @@ static void applyScroll(JsonDocument &doc) {
 
   mode = MODE_SCROLL;
   imageReady = false;
-  dirty = true;
-  lastScrollAt = 0;
-  scrollStartAt = millis();
-  scrollX = 0x7FFFFFFF;   // force the first paint
 
   setFont(scrollFontSize);
   scrollWidth = oled.getUTF8Width(scrollText);
-  paintScroll(true);
+  scrollStartAt = millis();
+  lastScrollAt = millis();
+  paintScroll(true);   // full repaint: background is now authoritative
 }
 
-// Full frames carry the whole 128x64 screen (x/y omitted). Sub-rectangle
-// frames are used for animation: only the changed band is transferred over
-// MQTT and only those 8x8 tiles are pushed over I2C. This is what makes
-// scrolling text smooth on the real display.
 static void applyImage(JsonDocument &doc) {
   const char *data = doc["data"] | "";
   int x = doc["x"] | 0;
@@ -298,19 +369,29 @@ static void applyImage(JsonDocument &doc) {
   if (height <= 0) height = OLED_H;
   if (x < 0) x = 0;
   if (y < 0) y = 0;
-  if (x >= OLED_W || y >= OLED_H) return;
+  if (x >= OLED_W || y >= OLED_H) {
+    publishStatus("image-out-of-bounds");
+    return;
+  }
   if (x + weight > OLED_W) weight = OLED_W - x;
   if (y + height > OLED_H) height = OLED_H - y;
 
   bool full = (x == 0 && y == 0 && weight == OLED_W && height == OLED_H);
-  // A partial frame is only meaningful on top of a complete frame.
-  if (!full && !imageReady) return;
+  if (!full && !imageReady) {
+    publishStatus("need-full-frame");
+    return;
+  }
 
   size_t expected = (size_t)((weight + 7) / 8) * (size_t)height;
-  if (expected > sizeof(imageBuf)) return;
-
+  if (expected > sizeof(imageBuf)) {
+    publishStatus("image-too-big");
+    return;
+  }
   size_t written = base64Decode(data, imageBuf, sizeof(imageBuf));
-  if (written < expected) return;
+  if (written < expected) {
+    publishStatus("bad-image");
+    return;
+  }
 
   if (full) {
     oled.clearBuffer();
@@ -319,15 +400,17 @@ static void applyImage(JsonDocument &doc) {
     imageReady = true;
   } else {
     oled.drawXBM(x, y, weight, height, imageBuf);
-    // Round the dirty rectangle out to full 8x8 tiles and refresh only them.
+#if USE_PARTIAL_UPDATE
     uint8_t tx = (uint8_t)(x / 8);
     uint8_t ty = (uint8_t)(y / 8);
     uint8_t tw = (uint8_t)(((x + weight + 7) / 8) - tx);
     uint8_t th = (uint8_t)(((y + height + 7) / 8) - ty);
     oled.updateDisplayArea(tx, ty, tw, th);
+#else
+    oled.sendBuffer();
+#endif
   }
   mode = MODE_IMAGE;
-  dirty = false;
 }
 
 static void applyWifi(JsonDocument &doc) {
@@ -341,35 +424,37 @@ static void applyWifi(JsonDocument &doc) {
   prefs.putString("ssid", ssid);
   prefs.putString("pass", pass);
   prefs.end();
+
   publishStatus("wifi-saved");
   drawIdleScreen("Wi-Fi saved", "Rebooting...");
-  delay(600);
+  // Disconnect cleanly and give TLS a moment to flush before the reboot.
+  if (mqtt.connected()) mqtt.disconnect();
+  delay(800);
   ESP.restart();
 }
-
-// One document for all messages. ArduinoJson clears it on each parse, so the
-// heap is not asked for a new block for every frame. It is released at the end.
-static JsonDocument doc;
 
 static void handleCommand(char *topic, byte *payload, unsigned int length) {
   (void)topic;
   DeserializationError error = deserializeJson(doc, payload, length);
   if (error) {
     publishStatus("bad-json");
-    doc.clear();
-    doc.shrinkToFit();
     return;
   }
 
   const char *type = doc["t"] | "";
+  // `type` may point into `payload`, which mqtt.publish() later reuses as
+  // scratch. Compare against it first, then pass the safe copy through
+  // publishStatus (which internally copies the event name).
+  bool skipStatus = false;
+
   if (!strcmp(type, "text")) {
     applyText(doc);
   } else if (!strcmp(type, "image")) {
     applyImage(doc);
+    skipStatus = true;   // too frequent: heartbeat acknowledges frames
   } else if (!strcmp(type, "scroll")) {
     applyScroll(doc);
   } else if (!strcmp(type, "clear")) {
-    mode = MODE_IDLE;
     drawIdleScreen("OLED Control", DEVICE_ID);
   } else if (!strcmp(type, "brightness")) {
     int level = doc["v"] | 128;
@@ -381,17 +466,22 @@ static void handleCommand(char *topic, byte *payload, unsigned int length) {
     return;
   } else if (!strcmp(type, "ping")) {
     publishStatus("pong");
-    doc.clear();
-    doc.shrinkToFit();
+    return;
+  } else {
+    publishStatus("unknown");
     return;
   }
 
-  // Animation frames arrive ~20 times per second. Publishing a retained status
-  // message for each one hammers the TLS connection and causes visible lag, so
-  // image frames are acknowledged by the periodic heartbeat only.
-  if (strcmp(type, "image") != 0) publishStatus(type);
-  doc.clear();
-  doc.shrinkToFit();
+  if (!skipStatus) publishStatus(type);
+}
+
+static void loadMqttCredsOnce() {
+  if (mqttCredsLoaded) return;
+  prefs.begin("mqtt", true);
+  mqttUser = prefs.getString("user", "");
+  mqttPass = prefs.getString("pass", "");
+  prefs.end();
+  mqttCredsLoaded = true;
 }
 
 static void connectMqtt() {
@@ -401,9 +491,14 @@ static void connectMqtt() {
   static bool clientReady = false;
   if (!clientReady) {
     if (MQTT_PORT == 8883) {
+#ifdef MQTT_CA_CERT
+      // Override MQTT_CA_CERT to pin the broker's root CA.
+      secureClient.setCACert(MQTT_CA_CERT);
+#else
       // Encrypted, but the server certificate is not checked. A DIY board has
       // no clock and no root bundle, so a full check would need its own CA file.
       secureClient.setInsecure();
+#endif
       mqtt.setClient(secureClient);
     } else {
       mqtt.setClient(plainClient);
@@ -415,21 +510,19 @@ static void connectMqtt() {
     clientReady = true;
   }
 
+  loadMqttCredsOnce();
+
   char clientId[64];
   snprintf(clientId, sizeof(clientId), "oled-%s", DEVICE_ID);
-  char will[32] = "{\"online\":false}";
+  static const char will[] = "{\"online\":false}";
 
-  prefs.begin("mqtt", true);
-  String brokerUser = prefs.getString("user", "");
-  String brokerPass = prefs.getString("pass", "");
-  prefs.end();
-
-  bool ok = brokerUser.length()
-                ? mqtt.connect(clientId, brokerUser.c_str(), brokerPass.c_str(), statusTopic, 0, true, will)
+  bool ok = mqttUser.length()
+                ? mqtt.connect(clientId, mqttUser.c_str(), mqttPass.c_str(),
+                               statusTopic, 0, true, will)
                 : mqtt.connect(clientId, statusTopic, 0, true, will);
 
   if (ok) {
-    mqtt.subscribe(cmdTopic, 0);
+    mqtt.subscribe(cmdTopic, 1);   // QoS 1: commands must not be lost
     publishStatus("boot");
     drawIdleScreen("OLED Control", WiFi.localIP().toString().c_str());
   }
@@ -438,34 +531,13 @@ static void connectMqtt() {
 // ── drawing ────────────────────────────────────────────────────────────────
 
 static void drawFrame() {
-  if (mode == MODE_TEXT) {
-    if (millis() - lastScrollAt >= scrollStepMs) {
-      lastScrollAt = millis();
-      // Long lines step 2 px so a wide message does not crawl.
-      scrollX -= (scrollWidth > OLED_W * 2) ? 2 : 1;
-      dirty = true;
-      oled.clearBuffer();
-      setFont(scrollFontSize);
-      if (scrollX < -scrollWidth) scrollX = OLED_W;
-      int baseline = (OLED_H / 2) + (scrollFontSize >= 2 ? 7 : 4);
-      oled.drawUTF8(scrollX, baseline, scrollText);
-      oled.sendBuffer();
-      dirty = false;
-    }
-  } else if (mode == MODE_SCROLL) {
-    // Recompute the offset from the clock. Only repaint when the rounded
-    // pixel position changes, and never more than ~40 times per second.
-    unsigned long now = millis();
-    if (now - lastScrollAt < 20) return;
-    long span = (long)scrollRectW + (long)scrollWidth + 16;
-    if (span <= 0) return;
-    long dist = (long)(((now - scrollStartAt) * (unsigned long)scrollSpeed) / 1000UL) % span;
-    int xPos = scrollDir < 0 ? (scrollRectX + scrollRectW - (int)dist)
-                             : (scrollRectX - scrollWidth + (int)dist);
-    if (xPos == scrollX) return;
-    lastScrollAt = now;
-    paintScroll(false);
-  }
+  if (mode != MODE_TEXT && mode != MODE_SCROLL) return;
+  unsigned long now = millis();
+  if (now - lastScrollAt < 20) return;   // cap at ~50 fps
+  int xPos = computeScrollX(now);
+  if (xPos == scrollX) return;           // same pixel, nothing to send
+  lastScrollAt = now;
+  paintScroll(mode == MODE_TEXT);
 }
 
 // ── setup / loop ───────────────────────────────────────────────────────────
@@ -565,6 +637,7 @@ static void startPortal() {
   portalServer.onNotFound(handlePortalRoot);
   portalServer.begin();
   portalActive = true;
+  lastPortalReconnectAt = millis();
 
   oled.clearBuffer();
   setFont(1);
@@ -582,7 +655,7 @@ static void stopPortal() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   Serial.println("Wi-Fi is back, setup hotspot closed");
-  publishStatus("wifi-back");
+  publishStatus("wifi-back");   // silently no-ops if MQTT is not up yet
   drawIdleScreen("OLED Control", WiFi.localIP().toString().c_str());
 }
 
@@ -604,7 +677,7 @@ static void checkWifi() {
     return;
   }
 
-  // The router is away for a minute: let the user set a new network.
+  // The router has been away for about a minute: let the user set a new one.
   wifiRetries = 0;
   wifiLostAt = 0;
   startPortal();
@@ -614,19 +687,25 @@ void setup() {
   Serial.begin(115200);
   Wire.begin();
   oled.begin();
+#if OLED_KIND == 1
+  oled.setBusClock(200000);   // SH1106 modules are often unstable at 400 kHz
+#else
   oled.setBusClock(400000);
+#endif
   oled.setContrast(255);
-  oled.setBitmapMode(0);   // solid XBM: 0-bits erase, needed for partial frames
+  oled.setBitmapMode(0);      // solid XBM: 0-bits erase, needed for partial frames
 
   snprintf(cmdTopic, sizeof(cmdTopic), "oled/%s/cmd", DEVICE_ID);
   snprintf(statusTopic, sizeof(statusTopic), "oled/%s/status", DEVICE_ID);
+
+  // Allow an immediate first MQTT attempt as soon as Wi-Fi is up.
+  lastMqttTry = millis() - 3000;
 
   if (connectWifi()) {
     drawIdleScreen("OLED Control", WiFi.localIP().toString().c_str());
   } else {
     startPortal();
   }
-  dirty = false;
 }
 
 void loop() {
@@ -635,6 +714,12 @@ void loop() {
     if (WiFi.status() == WL_CONNECTED) {
       stopPortal();
     } else {
+      // Explicitly retry the station; some ESP-IDF builds do not auto-reconnect
+      // from WIFI_AP_STA.
+      if (millis() - lastPortalReconnectAt > PORTAL_RECONNECT_MS) {
+        lastPortalReconnectAt = millis();
+        WiFi.reconnect();
+      }
       dnsServer.processNextRequest();
       portalServer.handleClient();
       delay(2);
@@ -658,7 +743,13 @@ void loop() {
     connectMqtt();
   } else {
     mqtt.loop();
-    if (millis() - lastStatusAt > 15000) publishStatus("heartbeat");
+    // Heartbeat: throttle retries even if publish() keeps failing so a stuck
+    // TLS socket is not hammered from the main loop.
+    if (millis() - lastStatusAt > 15000 &&
+        millis() - lastHeartbeatTryAt > 5000) {
+      lastHeartbeatTryAt = millis();
+      publishStatus("heartbeat");
+    }
   }
 
   drawFrame();
