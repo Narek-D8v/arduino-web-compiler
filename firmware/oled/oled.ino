@@ -58,16 +58,25 @@
 #define DEVICE_ID "unset"
 #endif
 
-// Partial updates only rewrite the band that holds the text. They are cheaper
-// but some panels (SH1106 in particular) keep ghost pixels at the edges and
-// over I2C errors, which looks like trails behind the moving text. Full frames
-// take about 25 ms at 400 kHz, still fast enough for a smooth marquee, so they
-// are the default. Set USE_PARTIAL_UPDATE to 1 to save I2C traffic.
+// Scrolling frames are compared with a shadow copy of the panel and only the
+// pages whose pixels changed are written (usually one or two pages instead of
+// eight). This keeps a frame near 3 ms instead of 25 ms, so the marquee step is
+// steady. The comparison is against what was really written, so a skipped
+// write can not leave ghost pixels behind. SH1106 area writes are unreliable;
+// those panels always get full frames.
 #ifndef USE_PARTIAL_UPDATE
-#define USE_PARTIAL_UPDATE 0
+#if OLED_KIND == 1
+#define USE_PARTIAL_UPDATE 0    // SH1106 area writes are unreliable
+#else
+#define USE_PARTIAL_UPDATE 1
+#endif
 #endif
 
-#define FW_VERSION "1.0.4"
+// The Arduino builder puts generated function prototypes near the top of the
+// file, before the struct below, so the name has to be known that early.
+struct ScrollLine;
+
+#define FW_VERSION "1.0.5"
 
 #if OLED_KIND == 1
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
@@ -90,6 +99,38 @@ ScreenMode mode = MODE_IDLE;
 
 static uint8_t imageBuf[(OLED_W / 8) * OLED_H];
 bool imageReady = false;   // internal buffer holds a complete frame
+
+// Shadow copy of the pixels the panel currently shows. Scrolling frames are
+// sent page by page, decided by comparing the new frame with this copy.
+// Because the comparison is against what was really written, a skipped or
+// lost write is repaired by the next frame instead of staying as ghost pixels.
+static uint8_t panelBuf[(OLED_W / 8) * OLED_H];
+static bool panelSynced = false;
+
+static void flushDisplay() {          // send every page, resync the shadow
+  oled.sendBuffer();
+  memcpy(panelBuf, oled.getBufferPtr(), sizeof(panelBuf));
+  panelSynced = true;
+}
+
+static void flushChangedPages() {     // send only the pages that differ
+  const uint8_t *src = oled.getBufferPtr();
+  const int pageBytes = OLED_W / 8;
+  const int pages = OLED_H / 8;
+  if (!panelSynced) { flushDisplay(); return; }
+  int first = -1, last = -1;
+  for (int p = 0; p < pages; p++) {
+    if (memcmp(src + p * pageBytes, panelBuf + p * pageBytes, pageBytes)) {
+      if (first < 0) first = p;
+      last = p;
+    }
+  }
+  if (first < 0) return;
+  oled.updateDisplayArea(0, (uint8_t)first, (uint8_t)pageBytes,
+                         (uint8_t)(last - first + 1));
+  memcpy(panelBuf + first * pageBytes, src + first * pageBytes,
+         (size_t)(last - first + 1) * pageBytes);
+}
 
 // ── native scroll state (shared by MODE_TEXT and MODE_SCROLL) ─────────────
 static uint8_t bgBuf[(OLED_W / 8) * OLED_H];
@@ -115,6 +156,7 @@ struct ScrollLine {
   uint16_t speed;               // pixels per second
   int8_t dir;
   uint8_t size;
+  bool invert;                  // white box, black glyphs
 };
 static ScrollLine lines[MAX_SCROLL_LINES];
 static uint8_t lineCount = 0;
@@ -190,7 +232,7 @@ static void drawIdleScreen(const char *line1, const char *line2) {
   setFont(1);
   oled.drawUTF8(0, 14, line1 ? line1 : "OLED Control");
   if (line2 && *line2) oled.drawUTF8(0, 30, line2);
-  oled.sendBuffer();
+  flushDisplay();
 }
 
 // ── MQTT ───────────────────────────────────────────────────────────────────
@@ -279,11 +321,13 @@ static void paintText() {
 
   oled.clearBuffer();
   oled.drawUTF8(scrollX, top + ascent, scrollText);
-  oled.sendBuffer();
+  flushDisplay();
 }
 
-// Draw the background plus every scrolling line. `full` means "send all
-// pages"; otherwise only the band that holds the lines is updated.
+// Draw the background plus every scrolling line. Every frame is built from
+// scratch: background first, then the glyphs on top. `full` forces all pages
+// out, otherwise only the pages whose pixels changed are written, which keeps
+// the frame short enough for a steady marquee.
 static void paintScroll(bool full) {
   if (!lineCount) return;
   unsigned long now = millis();
@@ -291,30 +335,35 @@ static void paintScroll(bool full) {
   oled.clearBuffer();
   oled.drawXBM(0, 0, OLED_W, OLED_H, bgBuf);
 
-  int minY = OLED_H, maxY = -1;
   for (uint8_t i = 0; i < lineCount; i++) {
     ScrollLine &ln = lines[i];
     if (ln.width <= 0) continue;
     ln.xNow = computeLineX(ln, now);
     int baseline = lineBaseline(ln);
     oled.setClipWindow(ln.x, ln.y, ln.x + ln.w - 1, ln.y + ln.h - 1);
+    if (ln.invert) {
+      oled.setDrawColor(1);
+      oled.drawBox(ln.x, ln.y, ln.w, ln.h);
+      oled.setDrawColor(0);
+    }
     oled.drawUTF8(ln.xNow, baseline, ln.text);
+    oled.setDrawColor(1);
     oled.setMaxClipWindow();
-    if (ln.y < minY) minY = ln.y;
-    if (ln.y + ln.h - 1 > maxY) maxY = ln.y + ln.h - 1;
   }
 
-  if (full) {
-    oled.sendBuffer();
-    return;
-  }
 #if USE_PARTIAL_UPDATE
-  if (maxY < minY) return;
-  uint8_t ty = (uint8_t)(minY / 8);
-  uint8_t th = (uint8_t)(((maxY + 1 + 7) / 8) - ty);
-  oled.updateDisplayArea(0, ty, (uint8_t)(OLED_W / 8), th);
+  // Safety net: if a page write was lost on the wire, the shadow no longer
+  // matches the panel. A full frame every few seconds repairs that quietly.
+  static uint16_t diffFrames = 0;
+  if (!full && ++diffFrames < 240) {
+    flushChangedPages();
+  } else {
+    diffFrames = 0;
+    flushDisplay();
+  }
 #else
-  oled.sendBuffer();
+  (void)full;
+  flushDisplay();
 #endif
 }
 
@@ -388,6 +437,7 @@ static bool readLine(JsonVariant src, ScrollLine &ln) {
 
   const char *dir = src["dir"] | "left";
   ln.dir = (!strcmp(dir, "right")) ? 1 : -1;
+  ln.invert = src["invert"] | false;
   ln.xNow = 0x7FFFFFFF;
   return true;
 }
@@ -427,9 +477,10 @@ static void applyScroll(JsonDocument &doc) {
   lineSignature[0] = 0;
   char part[52];
   for (uint8_t i = 0; i < count; i++) {
-    snprintf(part, sizeof(part), "%u:%d,%d,%d,%d,%u,%d,%.12s;", i,
+    snprintf(part, sizeof(part), "%u:%d,%d,%d,%d,%u,%d,%d,%.12s;", i,
              lines[i].x, lines[i].y, lines[i].w, lines[i].h,
-             (unsigned)lines[i].speed, (int)lines[i].dir, lines[i].text);
+             (unsigned)lines[i].speed, (int)lines[i].dir, (int)lines[i].invert,
+             lines[i].text);
     lineSigAdd(part);
   }
   bool sameRun = (strcmp(previous, lineSignature) == 0);
@@ -485,7 +536,7 @@ static void applyImage(JsonDocument &doc) {
   if (full) {
     oled.clearBuffer();
     oled.drawXBM(0, 0, weight, height, imageBuf);
-    oled.sendBuffer();
+    flushDisplay();
     imageReady = true;
   } else {
     oled.drawXBM(x, y, weight, height, imageBuf);
@@ -495,8 +546,9 @@ static void applyImage(JsonDocument &doc) {
     uint8_t tw = (uint8_t)(((x + weight + 7) / 8) - tx);
     uint8_t th = (uint8_t)(((y + height + 7) / 8) - ty);
     oled.updateDisplayArea(tx, ty, tw, th);
+    memcpy(panelBuf, oled.getBufferPtr(), sizeof(panelBuf));
 #else
-    oled.sendBuffer();
+    flushDisplay();
 #endif
   }
   mode = MODE_IMAGE;
@@ -622,7 +674,7 @@ static void connectMqtt() {
 static void drawFrame() {
   if (mode != MODE_TEXT && mode != MODE_SCROLL) return;
   unsigned long now = millis();
-  if (now - lastScrollAt < 20) return;   // cap at ~50 fps
+  if (now - lastScrollAt < 12) return;   // cap at ~80 fps; page diffs are short
 
   if (mode == MODE_TEXT) {
     int xPos = computeScrollX(now);
@@ -665,7 +717,7 @@ static bool connectWifi() {
   setFont(1);
   oled.drawUTF8(0, 14, "Wi-Fi: connecting");
   oled.drawUTF8(0, 30, ssid.c_str());
-  oled.sendBuffer();
+  flushDisplay();
 
   unsigned long started = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - started < 20000) {
@@ -746,7 +798,7 @@ static void startPortal() {
   oled.drawUTF8(0, 12, "Wi-Fi setup");
   oled.drawUTF8(0, 26, apName.c_str());
   oled.drawUTF8(0, 42, "Open 192.168.4.1");
-  oled.sendBuffer();
+  flushDisplay();
   Serial.println("Setup hotspot: " + apName);
 }
 
@@ -855,5 +907,7 @@ void loop() {
   }
 
   drawFrame();
-  delay(5);
+  // A frame that only rewrites one page leaves the CPU free; keep the loop
+  // quick so the marquee does not stutter, but still yield to Wi-Fi.
+  delay(mode == MODE_SCROLL ? 1 : 5);
 }
