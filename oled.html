@@ -190,10 +190,15 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 #tabs button.on{color:var(--text);border-color:var(--green)}
 #vars-view{font:11px var(--mono);color:var(--green);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50%}
 .pane{display:none;flex:1;min-height:0}.pane.on{display:flex}
-#palette{width:150px;flex:none;overflow-y:auto;padding:8px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:4px}
-#palette h4{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text);margin-top:8px;border-left:4px solid var(--c);padding-left:6px}
+#catrail{width:58px;flex:none;display:flex;flex-direction:column;gap:2px;padding:6px 0;border-right:1px solid var(--border);overflow-y:auto}
+#catrail button{background:none;border:none;color:var(--text);font-size:10px;font-weight:600;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+#catrail button i{width:26px;height:26px;border-radius:50%;background:var(--c);border:2px solid var(--cd)}
+#catrail button:hover{background:var(--bg3)}
+#palette{position:relative;zoom:.82;width:290px;flex:none;overflow:auto;padding:6px 10px 40px;border-right:1px solid var(--border)}
+#palette h4{font-size:12px;color:var(--muted);margin:16px 0 8px;font-weight:700}
+#palette h4:first-child{margin-top:4px}
 
-#scripts{flex:1;display:flex;flex-direction:column;min-width:0}
+#scripts{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
 #scbar{display:flex;flex-direction:column;gap:6px;padding:7px 10px;border-bottom:1px solid var(--border)}
 #scbar .sc-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #scbar select{width:auto;max-width:190px}
@@ -201,37 +206,53 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 #scbar #scenario-select{width:120px}
 #scbar .btn{padding:5px 9px}
 #script{position:relative;flex:1;overflow:auto;padding:12px 12px 48px;background:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/16px 16px,var(--bg0)}
-/* Scratch-like block shapes */
-.ctl{--c:#ffab19}.var{--c:#ff8c1a}.hw{--c:#4cbf56}.scr{--c:#4c97ff}
-.blk{position:relative;width:max-content;max-width:calc(100% + 40px);margin:0 0 7px;background:var(--c);border-radius:7px;
-  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
-.blk::before{content:'';position:absolute;left:13px;top:-1px;width:24px;height:5px;background:var(--bg0);border-radius:0 0 5px 5px;z-index:2}
-.blk::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px;z-index:1}
-.blk.c-body::before,.blk.c-body::after{display:none}
-.bfoot{position:relative;height:13px;background:var(--c);border-radius:7px}
-.bfoot::before{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
-.pi{position:relative;margin:0 0 9px;padding:9px 11px;background:var(--c);border-radius:7px;color:#fff;font-weight:600;font-size:12px;cursor:grab;letter-spacing:.1px;
-  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
-.pi::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
-.pi:hover{filter:brightness(1.1)}
-.pi:active{cursor:grabbing}
-.var-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 6px}
-.var-chip{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#ff8c1a;color:#fff;font-size:11px;font-weight:700;cursor:grab;user-select:none;box-shadow:inset 0 -2px 0 rgba(0,0,0,.14)}
-.var-chip:active{cursor:grabbing}
-
-.hat{--c:#3fa045;position:relative;width:fit-content;min-width:220px;margin-bottom:7px;padding:12px 14px 9px;background:var(--c);border-radius:22px 22px 7px 7px;color:#fff;font-weight:700;font-size:12px;
-  box-shadow:inset 0 -2px 0 rgba(0,0,0,.14),inset 0 2px 0 rgba(255,255,255,.22),0 2px 4px rgba(0,0,0,.25)}
-.hat::after{content:'';position:absolute;left:13px;bottom:-6px;width:24px;height:5px;background:var(--c);border-radius:0 0 5px 5px}
-.bh{position:relative;display:flex;align-items:center;flex-wrap:nowrap;gap:5px;padding:8px 24px 8px 11px;color:#fff;font-weight:600;font-size:12px;line-height:1.4;white-space:nowrap;cursor:grab}
-.bh input,.bh select{width:auto;height:24px;min-width:30px;padding:0 9px;border:none;border-radius:12px;background:#fff;color:#1a1f2b;font-family:inherit;font-size:12px;font-weight:600;text-shadow:none;box-shadow:inset 0 2px 0 rgba(0,0,0,.14)}
-.bh select{border-radius:6px;padding:0 6px;font-weight:600}
-.sl-s{border-radius:6px!important}.sl-v{border-radius:12px}
-.bh input[data-f=v]{min-width:56px}
-.bx{position:absolute;right:4px;top:6px;width:18px;height:18px;line-height:1;background:none;border:none;border-radius:4px;color:rgba(255,255,255,.75);cursor:pointer;font-size:11px;padding:0}
-.bx:hover{background:rgba(0,0,0,.18);color:#fff}
-.bb{padding:5px 6px;border-left:16px solid var(--c);border-radius:0 0 0 7px;background:var(--bg0);min-height:26px}
-.bb>.blk:last-child{margin-bottom:0}
-.cap{height:0}
+/* Scratch-like block shapes (SVG outlines are drawn by paint()) */
+.ctl{--c:#ffab19;--cd:#cf8b17}.op{--c:#59c059;--cd:#389438}.var{--c:#ff8c1a;--cd:#db6e00}.hw{--c:#0fbd8c;--cd:#0b8e69}.scr{--c:#4c97ff;--cd:#3373cc}
+.blk,.rep,.hat{position:relative;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
+.blk{width:max-content;min-width:64px;margin:0}
+.blk[data-s=c]{min-width:100px}
+svg.bg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+svg.bg path{fill:var(--c);stroke:var(--cd);stroke-width:1}
+.bh,.bb,.bfoot{position:relative}
+.bh{display:flex;align-items:center;gap:6px;padding:5px 12px;min-height:34px;cursor:grab;text-shadow:0 1px 0 rgba(0,0,0,.18)}
+.bh.els{min-height:26px;cursor:default}
+.bb{margin-left:16px;min-height:26px}
+.bfoot{height:24px}
+.hat{--c:#ffbf00;--cd:#cc9900;width:max-content;min-width:200px;padding-top:18px}
+.hat .bh{cursor:default;padding-right:20px}
+.rep{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 10px;vertical-align:middle;cursor:grab}
+.rep[data-s=bool]{padding:2px 15px}
+.rep>*{position:relative}
+.tx{white-space:pre}
+.slot{display:inline-flex;align-items:center;min-height:22px;vertical-align:middle}
+.slot input{width:auto;height:22px;min-width:26px;padding:0 8px;border:none;border-radius:11px;background:#fff;color:#575e75;font-weight:700;font-size:12px;font-family:inherit;text-align:center;box-shadow:none;text-shadow:none}
+.slot[data-t=s] input{border-radius:5px}
+.slot.b:not(.has){width:38px;height:24px;background:rgba(0,0,0,.25);clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%,0 50%)}
+.slot.hl{outline:2px solid #fff;outline-offset:1px;border-radius:6px}
+.slot.b.hl:not(.has){background:rgba(255,255,255,.7);outline:none}
+.blk select,.rep select{width:auto;height:22px;border:none;border-radius:5px;background:rgba(0,0,0,.22);color:#fff;font-weight:700;font-size:12px;font-family:inherit;padding:0 4px;box-shadow:none}
+.blk select option,.rep select option{color:#111;background:#fff}
+#sz{position:relative;width:max-content;min-width:100%;min-height:100%}
+.fs{position:absolute;width:max-content}
+.fs.loose{opacity:.72}
+.fs.loose::before{content:'not connected — ignored';position:absolute;left:0;top:-15px;font:10px var(--mono);color:var(--muted);white-space:nowrap;pointer-events:none}
+.fn{--c:#ff6680;--cd:#e0325a}
+.blk[data-s=hat]{padding-top:18px}
+.hat[data-fs]{cursor:grab}
+#script{cursor:grab}#script.pan{cursor:grabbing;user-select:none}
+.hat .slot.nd input{min-width:60px;text-align:left}
+#bz{position:absolute;right:16px;bottom:12px;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;border-radius:9px;background:var(--bg3);border:1px solid var(--border);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#bz button{width:28px;height:26px;border:none;border-radius:6px;background:none;color:var(--text);font-weight:700;cursor:pointer}
+#bz button:hover{background:var(--border)}
+#bz span{min-width:42px;text-align:center;font:11px var(--mono);color:var(--muted)}
+.pi{margin:0 0 10px;width:max-content;cursor:grab}
+.pi:hover{filter:brightness(1.08)}
+.pi *{pointer-events:none}
+.pal-val{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:rgba(0,0,0,.32);color:#fff;font:700 10px var(--mono);vertical-align:middle}
+.vslot select{max-width:190px}
+#ctx{display:none;position:fixed;z-index:60;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#ctx button{display:block;width:100%;background:none;border:none;color:var(--text);padding:6px 16px;text-align:left;cursor:pointer;border-radius:5px}
+#ctx button:hover{background:var(--border)}
 #dropbar{position:absolute;display:none;height:4px;border-radius:2px;background:#fff;box-shadow:0 0 10px #fff;pointer-events:none;z-index:5}
 #pane-hw{flex-direction:column;padding:10px 14px;overflow:auto}
 .io{display:grid;grid-template-columns:1fr 1.3fr .9fr .8fr 30px;gap:6px;margin-bottom:6px}
@@ -254,6 +275,13 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 @media(min-width:1101px){#workspace{grid-template-columns:var(--dw,minmax(520px,38vw)) 5px minmax(0,1fr) 5px var(--lw,230px)}.rz{display:block}#dock{order:1;border:none}#rz1{order:2}#mid{order:3}#rz2{order:4}#left{order:5;border:none}}
 @media(max-width:1100px){#workspace{grid-template-columns:200px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 340px}#dock{grid-column:1/-1;border-left:none;border-top:1px solid var(--border)}}
 @media(max-width:820px){#workspace{grid-template-columns:1fr;grid-template-rows:196px minmax(260px,1.1fr) minmax(260px,1fr)}}
+#dock{overflow:hidden}
+.pane{min-width:0;overflow:hidden}
+#pane-hw,#pane-log{overflow:auto}
+#scripts{overflow:hidden;min-width:210px}
+#palette{flex:0 1 290px;min-width:120px}
+#scbar .sc-row{min-width:0}
+#scbar select,#scbar input{min-width:0}
 </style>
 </head>
 <body>
@@ -339,7 +367,7 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
   <section id="dock">
   <nav id="tabs"><button data-tab="blocks" class="on">🧩 Blocks</button><button data-tab="hw">🔌 Hardware</button><button data-tab="log">📜 Log</button><span class="spacer"></span><span id="vars-view" title="Live variables"></span></nav>
   <div id="pane-blocks" class="pane on">
-    <div id="palette"></div>
+    <div id="catrail"></div><div id="palette"></div>
     <div id="scripts">
       <div id="scbar">
         <div class="sc-row">
@@ -363,13 +391,13 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
           <button class="btn sm" id="reset-rt" title="Clear values set by blocks and restore the design">⟲ Reset</button>
         </div>
       </div>
-      <div id="script" data-l=""></div>
+      <div id="script"></div>
     </div>
   </div>
   <div id="pane-hw" class="pane">
     <div id="io-list"></div>
     <div><button class="btn sm" id="add-io">+ Add pin / sensor</button></div>
-    <p class="hint" style="margin-top:8px">Each row becomes a variable you can use in blocks and bind to widgets (Properties → Bound variable, or {name} inside text). GPIO21/22 are reserved for the OLED (I²C). Analog input is limited to ADC1 pins because ADC2 stops working while Wi-Fi is on. Outputs are sent to the board as <b>{t:'pin',n,v}</b> on oled/&lt;id&gt;/cmd; inputs are read from <b>{io:{name:value}}</b> on oled/&lt;id&gt;/status. The firmware has to implement this protocol; until then, type a test value in the right column.</p>
+    <p class="hint" style="margin-top:8px">Each row becomes a variable you can use in blocks and bind to widgets (Properties → Bound variable, or {name} inside text). Input pins also appear as oval <b>analog/digital read</b> blocks in the Hardware section of the block palette — drag one into any white argument, including <b>if</b> and <b>wait until</b>. GPIO21/22 are reserved for the OLED (I²C). Analog input is limited to ADC1 pins because ADC2 stops working while Wi-Fi is on. Outputs are sent to the board as <b>{t:'pin',n,v}</b> on oled/&lt;id&gt;/cmd; inputs are read from <b>{io:{name:value}}</b> on oled/&lt;id&gt;/status. The firmware has to implement this protocol; until then, type a test value in the right column.</p>
   </div>
   <div id="pane-log" class="pane"><div id="log"></div></div>
 </section>
@@ -422,6 +450,7 @@ aside .panel-title{padding-bottom:4px;border-bottom:1px solid var(--border)}
 </div>
 
 <script>
+window.addEventListener('error', (e) => { if (/ResizeObserver loop/.test(e.message || '')) { e.stopImmediatePropagation(); e.preventDefault(); } });
 /* ── State ──────────────────────────────────────────────────────────────── */
 const DISPLAYS = {
   'ssd1306-128x64': { w: 128, h: 64 },
@@ -460,7 +489,9 @@ const state = {
   lastSent: 0,
   brightnessTimer: 0,
   buildTimer: 0,
-  deviceId: ''
+  deviceId: '',
+  lastField: null,
+  dragReporter: false
 };
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
@@ -472,7 +503,7 @@ const log = (message) => {
 };
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = { white: [235, 242, 255], blue: [90, 200, 255], amber: [255, 176, 0], green: [90, 255, 140] };
-Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {}, bitmap: null, animTimer: 0, animBase: Date.now(), costumes: [], costumeIndex: 0 });
+Object.assign(state, { color: 'white', snap: 1, zoomMode: '4', runSnap: null, vars: {}, io: [], rt: {}, bitmap: null, frameBitmap: null, frameAt: 0, devBitmap: null, lastFullAt: 0, needsFull: true, animTimer: 0, animBase: (typeof performance !== 'undefined' ? performance.now() : Date.now()), nativeKey: '', costumes: [], costumeIndex: 0 });
 const off = document.createElement('canvas');
 off.getContext('2d', { willReadFrequently: true });
 const stage = $('stage'), selBox = $('sel');
@@ -502,20 +533,6 @@ function defaultScene(w, h) {
     { id: uid('s'), type: 'slider', x: 74, y: h - 19, w: 44, h: 10, label: '', value: 40, visible: true },
     { id: uid('l'), type: 'indicator', x: w - 16, y: h - 14, w: 10, h: 10, label: '', value: 1, visible: true }
   ];
-}
-
-function defaultScenario() {
-  const button = state.widgets.find((widget) => widget.type === 'button');
-  const led = state.widgets.find((widget) => widget.type === 'indicator');
-  return {
-    name: 'Demo',
-    steps: [
-      { do: 'set', widget: button ? button.id : '', value: 1, ms: 700 },
-      { do: 'set', widget: led ? led.id : '', value: 0, ms: 400 },
-      { do: 'wait', value: 0, ms: 500 },
-      { do: 'set', widget: led ? led.id : '', value: 1, ms: 0 }
-    ]
-  };
 }
 
 /* ── Rendering ──────────────────────────────────────────────────────────── */
@@ -560,16 +577,15 @@ function drawWidgetRaw(ctx, widget) {
       const span = w + textW + gap; // full travel: from one edge to fully past the other
       const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const base = state.animBase || 0;
-      const dist = (( (now - base) * speed / 1000) % span + span) % span;
-      // left: start at right edge (x+w), move to left until fully out (x-textW)
-      // right: start at left edge (x-textW), move to right until fully out (x+w)
+      // Whole-pixel steps keep the 1-bit glyphs stable instead of shimmering.
+      const dist = Math.floor((( (now - base) * speed / 1000) % span + span) % span);
       const xPos = dir === -1 ? (x + w - dist) : (x - textW + dist);
-      // draw twice for seamless loop when text is wider than widget
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
       ctx.fillText(label, xPos, y + padY);
-      if (textW > w) {
-        const xPos2 = dir === -1 ? (xPos + span) : (xPos - span);
-        ctx.fillText(label, xPos2, y + padY);
-      }
+      ctx.restore();
     } else {
       ctx.fillText(label, x + padX, y + padY);
     }
@@ -654,8 +670,26 @@ function drawWidgetRaw(ctx, widget) {
 }
 
 const rv = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v);
-const fmt = (t) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (k in state.vars ? rv(state.vars[k]) : m));
-function drawWidget(c, w0) {
+function findInputPin(ref) {
+  const key = String(ref == null ? '' : ref).trim();
+  if (!key) return null;
+  return (state.io || []).find((i) => !isOut(i) && (
+    i.name === key || String(i.pin) === key || ('GPIO ' + i.pin) === key || ('A' + i.pin) === key
+  )) || null;
+}
+function readPinValue(ref) {
+  const io = findInputPin(ref);
+  if (!io) return 0;
+  const v = state.vars[io.name];
+  return v == null || v === '' ? 0 : v;
+}
+const fmt = (t) => String(t || '')
+  .replace(/\{(\w+)\}/g, (m, k) => (k in state.vars ? rv(state.vars[k]) : m))
+  .replace(/read\s*\(\s*([^)]+?)\s*\)/gi, (m, name) => {
+    const io = findInputPin(name);
+    return io && io.name in state.vars ? rv(state.vars[io.name]) : m;
+  });
+function drawWidget(c, w0, backgroundId) {
   const w = state.rt[w0.id] ? Object.assign({}, w0, state.rt[w0.id]) : w0;
   if (!w.visible) return;
   const d = Object.assign({}, w, { label: fmt(w.label) });
@@ -663,12 +697,15 @@ function drawWidget(c, w0) {
     const v = Number(state.vars[w.bind]) || 0;
     d.value = w.type === 'slider' || w.type === 'progress' ? clamp(v, 0, 100) : (v ? 1 : 0);
   }
+  // A native-scroll background keeps the widget's rectangle (and its black
+  // backing) but not its glyphs — the board draws those itself.
+  if (backgroundId && w.id === backgroundId) d.label = '';
   if (w.type === 'text' && d.size >= 2) { c.font = fontFor(2); if (c.measureText(d.label).width > w.w - 2) d.size = 1; }
   c.save(); c.beginPath(); c.rect(w.x, w.y, Math.max(1, w.w), Math.max(1, w.h)); c.clip();
   drawWidgetRaw(c, d);
   c.restore();
 }
-function renderScene(target, chrome, scale) {
+function renderScene(target, chrome, scale, backgroundId) {
   const showChrome = chrome !== false;
   const s = scale || 1;
   const context = target.getContext('2d');
@@ -685,7 +722,7 @@ function renderScene(target, chrome, scale) {
     for (let gy = 0; gy < state.h; gy += 8) context.fillRect(0, gy, state.w, 1);
   }
 
-  for (const widget of state.widgets) drawWidget(context, widget);
+  for (const widget of state.widgets) drawWidget(context, widget, backgroundId);
 
   if (showChrome && state.selected) {
     const selected = state.widgets.find((item) => item.id === state.selected);
@@ -704,11 +741,13 @@ function renderScene(target, chrome, scale) {
    Thin fonts and round shapes stay even instead of breaking up. */
 const SS = 4;
 const sampleCanvas = document.createElement('canvas');
+const measureCanvas = document.createElement('canvas');
+const measureCtx = measureCanvas.getContext('2d');
 
-function rasterize() {
+function rasterize(backgroundId) {
   sampleCanvas.width = state.w * SS;
   sampleCanvas.height = state.h * SS;
-  renderScene(sampleCanvas, false, SS);
+  renderScene(sampleCanvas, false, SS, backgroundId);
   const src = sampleCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
   const stride = (state.w + 7) >> 3;
   const bytes = new Uint8Array(stride * state.h);
@@ -728,10 +767,18 @@ function rasterize() {
   return { w: state.w, h: state.h, bytes };
 }
 
-/* The screen is drawn at full zoom: one screen pixel is a small square in the
-   canvas itself, like a real OLED dot matrix. No CSS stretching, no blur. */
+/* One screen pixel is a small square in the canvas itself, like a real OLED
+   dot matrix. The 1-bit frame is written into a tiny offscreen canvas once and
+   then scaled up in a single blit — this is dramatically cheaper than drawing
+   thousands of individual glow-enabled rectangles every animation frame. */
+const frameCanvas = document.createElement('canvas');
+let frameCtx = frameCanvas.getContext('2d');
+let frameImage = null;
+
 function draw() {
   const bitmap = rasterize();
+  state.frameBitmap = bitmap;
+  state.frameAt = Date.now();
   const stride = (state.w + 7) >> 3;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cssZoom = Math.max(1, Math.round(screen.getBoundingClientRect().width / state.w) || 1);
@@ -745,22 +792,40 @@ function draw() {
   }
 
   const c = COLORS[state.color] || COLORS.white;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, screen.width, screen.height);
-  ctx.fillStyle = 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')';
-  ctx.shadowColor = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0.55)';
-  ctx.shadowBlur = px >= 3 ? 2 * dpr : 0;
-
+  if (frameCanvas.width !== state.w || frameCanvas.height !== state.h) {
+    frameCanvas.width = state.w;
+    frameCanvas.height = state.h;
+    frameCtx = frameCanvas.getContext('2d');
+    frameImage = null;
+  }
+  if (!frameImage) frameImage = frameCtx.createImageData(state.w, state.h);
+  const data = frameImage.data;
+  data.fill(0);
   for (let y = 0; y < state.h; y++) {
     const row = y * stride;
     for (let x = 0; x < state.w; x++) {
       if (bitmap.bytes[row + (x >> 3)] & (1 << (x & 7))) {
-        ctx.fillRect(x * px, y * px, dot, dot);
+        const i = (y * state.w + x) * 4;
+        data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
       }
     }
   }
-  ctx.shadowBlur = 0;
+  frameCtx.putImageData(frameImage, 0, 0);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, screen.width, screen.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(frameCanvas, 0, 0, state.w * px, state.h * px);
+
+  if (gap) {
+    // Punch the 1px gap between neighbouring dots in a single path fill.
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    for (let gx = 0; gx < state.w; gx++) ctx.rect(gx * px + dot, 0, gap, screen.height);
+    for (let gy = 0; gy < state.h; gy++) ctx.rect(0, gy * px + dot, screen.width, gap);
+    ctx.fill();
+  }
   placeSel();
 }
 function markChanged() {
@@ -775,6 +840,47 @@ function markChanged() {
 /* ── Bitmap packing and sending ─────────────────────────────────────────── */
 function packScreen() {
   return rasterize();
+}
+
+/* Bounding box of the pixels that differ between two 1-bit frames. */
+function diffRect(prev, next, w, h) {
+  const stride = (w + 7) >> 3;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * stride;
+    for (let bx = 0; bx < stride; bx++) {
+      let d = prev[row + bx] ^ next[row + bx];
+      if (!d) continue;
+      if (bx === stride - 1 && (w & 7)) d &= (1 << (w & 7)) - 1;
+      if (!d) continue;
+      let lo = 0; while (((d >> lo) & 1) === 0) lo++;
+      let hi = 7; while (((d >> hi) & 1) === 0) hi--;
+      const x0 = (bx << 3) + lo, x1 = (bx << 3) + hi;
+      if (x0 < minX) minX = x0;
+      if (x1 > maxX) maxX = x1;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < 0) return null;
+  return { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+/* Crop a sub-rectangle out of a packed frame and re-pack it row by row. */
+function packRect(bitmap, rect) {
+  const stride = (bitmap.w + 7) >> 3;
+  const rw = rect.w, rh = rect.h;
+  const rstride = (rw + 7) >> 3;
+  const out = new Uint8Array(rstride * rh);
+  for (let y = 0; y < rh; y++) {
+    const row = (rect.y + y) * stride;
+    const dst = y * rstride;
+    for (let x = 0; x < rw; x++) {
+      const sx = rect.x + x;
+      if (bitmap.bytes[row + (sx >> 3)] & (1 << (sx & 7))) out[dst + (x >> 3)] |= 1 << (x & 7);
+    }
+  }
+  return { w: rw, h: rh, bytes: out };
 }
 
 function base64(bytes) {
@@ -793,22 +899,133 @@ function publishCommand(command) {
   return true;
 }
 
+/* The board can scroll one text line by itself. In that case we send the
+   static background once and let the ESP32 animate the text locally — no
+   per-frame MQTT traffic, no TLS jitter, no I2C round-trip per step. */
+function hashBytes(bytes) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36);
+}
+function nativeScrollSpec() {
+  const found = [];
+  for (const w0 of state.widgets) {
+    if (!w0 || w0.type !== 'text') continue;
+    const w = state.rt[w0.id] ? Object.assign({}, w0, state.rt[w0.id]) : w0;
+    if (!w.visible || !w.scroll || !w.label) continue;
+    if (w.invert) return null;   // inverse video needs the full raster path
+    found.push(w);
+    if (found.length > 1) return null;
+  }
+  if (found.length !== 1) return null;
+  const w = found[0];
+  const label = fmt(w.label);
+  if (!label) return null;
+  // The board always paints the scrolling line on top. If a later widget
+  // overlaps it, the preview order would differ, so keep the raster path.
+  const index = state.widgets.findIndex((item) => item.id === w.id);
+  for (let i = index + 1; i < state.widgets.length; i++) {
+    const o0 = state.widgets[i];
+    const o = state.rt[o0.id] ? Object.assign({}, o0, state.rt[o0.id]) : o0;
+    if (o.visible === false) continue;
+    if (w.x < o.x + o.w && w.x + w.w > o.x && w.y < o.y + o.h && w.y + w.h > o.y) return null;
+  }
+  let size = w.size >= 2 ? 2 : 1;
+  try {
+    measureCtx.font = fontFor(2);
+    if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
+  } catch (error) {}
+  return {
+    id: w.id,
+    text: label,
+    x: Math.round(w.x), y: Math.round(w.y),
+    w: Math.max(1, Math.round(w.w)), h: Math.max(1, Math.round(w.h)),
+    size,
+    speed: Math.max(5, Number(w.scrollSpeed) || 30),
+    dir: w.scrollDir === 'right' ? 'right' : 'left'
+  };
+}
 function sendFrame(force) {
   state.sendTimer = 0;
   if (!state.live && !force) return;
   const now = Date.now();
   const fps = Math.max(1, Number(state.animFps || state.fps) || 8);
-  const minInterval = Math.max(80, Math.round(1000 / fps));
+  const minInterval = Math.max(45, Math.round(1000 / fps));
   if (!force && state.lastSent && (now - state.lastSent) < minInterval) {
     // too soon; schedule next allowed tick
     scheduleSend();
     return;
   }
-  const bitmap = packScreen();
-  const ok = publishCommand({ t: 'image', w: bitmap.w, h: bitmap.h, data: base64(bitmap.bytes) });
+  if (!state.client || !state.client.connected || state.connectedId !== state.deviceId) {
+    state.needsFull = true;
+    $('send-state').textContent = 'preview only — not connected';
+    return;
+  }
+  const nat = nativeScrollSpec();
+  if (nat) {
+    const bg = rasterize(nat.id);
+    const key = [state.deviceId, nat.text, nat.x, nat.y, nat.w, nat.h, nat.size,
+                 nat.speed, nat.dir, bg.w, bg.h, hashBytes(bg.bytes)].join('|');
+    if (key === state.nativeKey && !force) {
+      // The board is already scrolling this scene on its own.
+      state.lastSent = now;
+      $('send-state').textContent = 'native scroll ' + new Date(state.lastSent).toLocaleTimeString();
+      return;
+    }
+    const ok = publishCommand({
+      t: 'scroll', text: nat.text, x: nat.x, y: nat.y, w: nat.w, h: nat.h,
+      size: nat.size, speed: nat.speed, dir: nat.dir, bg: base64(bg.bytes)
+    });
+    state.lastSent = Date.now();
+    if (ok) {
+      state.nativeKey = key;
+      state.devBitmap = null;   // leaving native mode must repaint everything
+      state.needsFull = true;
+      state.lastFullAt = 0;
+    } else {
+      state.nativeKey = '';
+    }
+    $('send-state').textContent = ok
+      ? ('native scroll ' + new Date(state.lastSent).toLocaleTimeString())
+      : 'preview only — not connected';
+    return;
+  }
+  if (state.nativeKey) { state.nativeKey = ''; state.needsFull = true; }
+
+  // Reuse the frame that draw() just produced instead of rasterising twice.
+  const fresh = state.frameBitmap && (Date.now() - (state.frameAt || 0) < 300);
+  const bitmap = fresh ? state.frameBitmap : packScreen();
+  const dev = state.devBitmap;
+  let rect = null;
+  const full = force || state.needsFull || !dev || dev.w !== bitmap.w || dev.h !== bitmap.h;
+  if (!full) {
+    rect = diffRect(dev.bytes, bitmap.bytes, bitmap.w, bitmap.h);
+    if (!rect) {
+      // Nothing changed since the last frame the display received.
+      state.lastSent = now;
+      return;
+    }
+    const area = bitmap.w * bitmap.h;
+    // Big change or a periodic keyframe: send the whole frame.
+    if (rect.w * rect.h > area * 0.6 || now - (state.lastFullAt || 0) > 5000) rect = null;
+  }
+  let ok;
+  if (rect) {
+    const part = packRect(bitmap, rect);
+    ok = publishCommand({ t: 'image', x: rect.x, y: rect.y, w: part.w, h: part.h, data: base64(part.bytes) });
+  } else {
+    ok = publishCommand({ t: 'image', w: bitmap.w, h: bitmap.h, data: base64(bitmap.bytes) });
+  }
   state.lastSent = Date.now();
+  if (ok) {
+    state.devBitmap = { w: bitmap.w, h: bitmap.h, bytes: bitmap.bytes.slice(0) };
+    state.needsFull = false;
+    if (!rect) state.lastFullAt = state.lastSent;
+  } else {
+    state.needsFull = true;
+  }
   $('send-state').textContent = ok
-    ? 'sent ' + new Date(state.lastSent).toLocaleTimeString()
+    ? ((rect ? 'sent ' + rect.w + '×' + rect.h : 'sent full frame') + ' ' + new Date(state.lastSent).toLocaleTimeString())
     : 'preview only — not connected';
 }
 
@@ -816,7 +1033,7 @@ function scheduleSend(immediate) {
   if (!state.live) return;
   if (state.sendTimer) return;
   const fps = Math.max(1, Number(state.animFps || state.fps) || 8);
-  const minInterval = Math.max(80, Math.round(1000 / fps));
+  const minInterval = Math.max(45, Math.round(1000 / fps));
   const elapsed = state.lastSent ? (Date.now() - state.lastSent) : minInterval;
   const wait = immediate ? Math.max(0, minInterval - elapsed) : minInterval;
   state.sendTimer = setTimeout(sendFrame, wait);
@@ -917,7 +1134,7 @@ function renderInspector() {
       if (input.type === 'number' || input.type === 'range' || key === 'size' || key === 'value' || key === 'scrollSpeed') value = Number(value);
       if (input.type === 'checkbox') value = input.checked;
       widget[key] = value;
-      if (key === 'scroll' && value) state.animBase = Date.now();
+      if (key === 'scroll' && value) state.animBase = performance.now();
       if (state.rt[widget.id]) delete state.rt[widget.id][key];
       if (key === 'value') {
         const label = $('value-label');
@@ -1097,56 +1314,99 @@ stage.addEventListener('dblclick', () => {
 });
 
 /* ── Block programs ── */
-const BK = {
-  wait: { c: 'ctl', n: 'wait … seconds', d: 'Pause the scenario. Fractions work: 0.5 is half a second.', t: ['wait ', ['n', 'n', '1'], ' seconds'] },
-  forever: { c: 'ctl', n: 'forever', d: 'Repeat the blocks inside until you press Stop.', t: ['forever'], body: 1 },
-  repeat: { c: 'ctl', n: 'repeat … times', d: 'Run the blocks inside a number of times.', t: ['repeat ', ['n', 'n', '10'], ' times'], body: 1 },
-  if: { c: 'ctl', n: 'if … then', d: 'Run the blocks inside only when the condition is true.', t: ['if ', ['v', 'l', ''], ['o', 'o', '>'], ['s', 'r', '0']], body: 1 },
-  until: { c: 'ctl', n: 'wait until …', d: 'Pause until the condition becomes true.', t: ['wait until ', ['v', 'l', ''], ['o', 'o', '>'], ['s', 'r', '0']] },
-  set: { c: 'var', n: 'set variable to', d: 'Store a number or text in a variable. Use it in text as {name}.', t: ['set ', ['v', 'v', ''], ' to ', ['s', 's', '0']] },
-  change: { c: 'var', n: 'change variable by', d: 'Add a number to the current value of a variable.', t: ['change ', ['v', 'v', ''], ' by ', ['s', 's', '1']] },
-  pin: { c: 'hw', n: 'set pin to', d: 'Send a value to an output pin on the board.', t: ['set pin ', ['io', 'v', ''], ' to ', ['s', 's', '1']] },
-  widget: { c: 'scr', n: 'set widget to', d: 'Change a widget on the screen: its value, text, visible, x, y, w, h.', t: ['set ', ['w', 'w', ''], ['p', 'p', 'value'], ' to ', ['s', 's', '1']] },
-  move: { c: 'scr', n: 'move widget by', d: 'Move a widget by dx/dy pixels.', t: ['move ', ['w', 'w', ''], ' by x ', ['s', 'dx', '1'], ' y ', ['s', 'dy', '0']] },
-  goto: { c: 'scr', n: 'go to x y', d: 'Move a widget to absolute coordinates.', t: ['set ', ['w', 'w', ''], ' to x ', ['s', 'x', '0'], ' y ', ['s', 'y', '0']] },
-  costume: { c: 'scr', n: 'switch costume', d: 'Switch to another costume (screen layout) live.', t: ['switch costume to ', ['c', 'c', '']] },
-  nextcostume: { c: 'scr', n: 'next costume', d: 'Switch to the next costume.', t: ['next costume'] },
-  clear: { c: 'scr', n: 'hide all widgets', d: 'Hide every widget. Use show all widgets to bring them back.', t: ['hide all widgets'] },
-  show: { c: 'scr', n: 'show all widgets', d: 'Show every widget again.', t: ['show all widgets'] },
-  send: { c: 'scr', n: 'send frame now', d: 'Force send current frame to device immediately.', t: ['send frame now'] },
-  log: { c: 'scr', n: 'log message', d: 'Write a message to the Log tab. {name} shows a variable value.', t: ['log ', ['s', 's', 'T={temp}']] }
-};
-const CATS = { ctl: 'Control', var: 'Variables', hw: 'Hardware', scr: 'Screen' };
-function varNames() { return [...new Set((state.io || []).map(i=>i.name).concat(Object.keys(state.vars || {})).filter(Boolean))]; }
-function renderVarChips() {
-  const names = varNames();
-  const box = $('var-chips');
-  if (!box) return;
-  box.innerHTML = names.length ? names.map(n => `<span class="var-chip" draggable="true" data-varname="${esc(n)}" title="Drag into a value field, or click to copy name">${esc(n)}</span>`).join('') : '<span class="hint">No variables yet. Create one in a "set variable" block.</span>';
-  box.querySelectorAll('[data-varname]').forEach(el => {
-    el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', el.dataset.varname); e.dataTransfer.setData('text/var', el.dataset.varname); });
-    el.addEventListener('click', async () => { try { await navigator.clipboard.writeText(el.dataset.varname); log('Variable copied: ' + el.dataset.varname); } catch { log('Variable: ' + el.dataset.varname); } });
-  });
-}
+const BK = {};
+const defB = (k, c, s, t, o) => { BK[k] = Object.assign({ c, s, t }, o); };
 const isOut = (i) => i.kind === 'dout' || i.kind === 'pwm';
+const isRep = (k) => { const d = BK[k]; return !!d && (d.s === 'rep' || d.s === 'bool'); };
+const isCap = (k) => { const d = BK[k] || {}; return d.s === 'cap' || !!d.end; };
+/* Control */
+defB('wait', 'ctl', 'stack', ['wait ', ['n', 'n', '1'], ' seconds']);
+defB('repeat', 'ctl', 'c', ['repeat ', ['n', 'n', '10']], { body: 1 });
+defB('forever', 'ctl', 'c', ['forever'], { body: 1, end: 1 });
+defB('if', 'ctl', 'c', ['if ', ['b', 'c'], ' then'], { body: 1 });
+defB('ifelse', 'ctl', 'c', ['if ', ['b', 'c'], ' then'], { body: 2 });
+defB('until', 'ctl', 'stack', ['wait until ', ['b', 'c']]);
+defB('repuntil', 'ctl', 'c', ['repeat until ', ['b', 'c']], { body: 1 });
+defB('stop', 'ctl', 'cap', ['stop all']);
+/* Operators */
+[['add', '+'], ['sub', '-'], ['mul', '*'], ['div', '/'], ['mod', 'mod']].forEach(([k, s]) => defB(k, 'op', 'rep', [['n', 'x', ''], ' ' + s + ' ', ['n', 'y', '']]));
+defB('random', 'op', 'rep', ['pick random ', ['n', 'x', '1'], ' to ', ['n', 'y', '10']]);
+defB('round', 'op', 'rep', ['round ', ['n', 'x', '']]);
+defB('abs', 'op', 'rep', ['abs of ', ['n', 'x', '']]);
+defB('join', 'op', 'rep', ['join ', ['s', 'x', 'hello '], ['s', 'y', 'world']]);
+defB('map', 'op', 'rep', ['map ', ['n', 'x', ''], ' from ', ['n', 'a', '0'], ' - ', ['n', 'b', '1023'], ' to ', ['n', 'c', '0'], ' - ', ['n', 'd', '100']]);
+[['gt', '>', '50'], ['lt', '<', '50'], ['eq', '=', '50']].forEach(([k, s, v]) => defB(k, 'op', 'bool', [['s', 'x', ''], ' ' + s + ' ', ['s', 'y', v]]));
+defB('and', 'op', 'bool', [['b', 'x'], ' and ', ['b', 'y']]);
+defB('or', 'op', 'bool', [['b', 'x'], ' or ', ['b', 'y']]);
+defB('not', 'op', 'bool', ['not ', ['b', 'x']]);
+/* Variables */
+defB('set', 'var', 'stack', ['set ', ['v', 'v', ''], ' to ', ['s', 's', '0']]);
+defB('change', 'var', 'stack', ['change ', ['v', 'v', ''], ' by ', ['n', 's', '1']]);
+defB('var', 'var', 'rep', [['T', 'name']]);
+/* Hardware */
+defB('pin', 'hw', 'stack', ['set pin ', ['n', 'v', '2'], ' ', ['m', 'm', 'digital'], ' to ', ['n', 's', '1']]);
+defB('toggle', 'hw', 'stack', ['toggle pin ', ['n', 'v', '2']]);
+defB('readpin', 'hw', 'rep', ['read pin ', ['n', 'n', '34'], ' mode ', ['m', 'm', 'digital']]);
+defB('timer', 'hw', 'rep', ['timer']);
+defB('rtimer', 'hw', 'stack', ['reset timer']);
+defB('pinr', 'hw', 'rep', [['T', 'name']]);
+/* Screen */
+defB('widget', 'scr', 'stack', ['set ', ['w', 'w', ''], ['p', 'p', 'value'], ' to ', ['s', 's', '1']]);
+defB('move', 'scr', 'stack', ['move ', ['w', 'w', ''], ' by x ', ['n', 'dx', '1'], ' y ', ['n', 'dy', '0']]);
+defB('goto', 'scr', 'stack', ['set ', ['w', 'w', ''], ' to x ', ['n', 'x', '0'], ' y ', ['n', 'y', '0']]);
+defB('costume', 'scr', 'stack', ['switch costume to ', ['c', 'c', '']]);
+defB('nextcostume', 'scr', 'stack', ['next costume']);
+defB('clear', 'scr', 'stack', ['hide all widgets']);
+defB('show', 'scr', 'stack', ['show all widgets']);
+defB('send', 'scr', 'stack', ['send frame now']);
+defB('log', 'scr', 'stack', ['log ', ['s', 's', 'T={temp}']]);
+defB('define', 'fn', 'hat', ['define ', ['n', 'name', 'func1']]);
+defB('call', 'fn', 'stack', ['call ', ['f', 'f', '']]);
+const CATS = { ctl: 'Control', op: 'Operators', var: 'Variables', hw: 'Hardware', scr: 'Screen', fn: 'Functions' };
+const fnNames = () => { const sc = currentScenario(); return ((sc && sc.free) || []).filter((f) => f.def).map((f) => f.name); };
+function newFnName() { const used = fnNames(); let i = 1; while (used.includes('func' + i)) i++; return 'func' + i; }
+function varNames() { return [...new Set((state.io || []).map((i) => i.name).concat(Object.keys(state.vars || {})).filter(Boolean))]; }
 function mk(k) {
-  const d = BK[k], a = {};
+  const parts = k.split('|'), key = parts[0], d = BK[key], a = {};
   d.t.forEach((it) => {
-    if (Array.isArray(it)) a[it[1]] = it[0] === 'w' ? ((state.widgets[0] || {}).id || '') : it[0] === 'io' ? ((state.io.find(isOut) || {}).name || '') : it[2];
+    if (!Array.isArray(it) || it[0] === 'b' || it[0] === 'T') return;
+    a[it[1]] = it[0] === 'w' ? ((state.widgets[0] || {}).id || '') : it[0] === 'io' ? ((state.io.find(isOut) || {}).name || '') : it[2];
   });
-  const b = { k, a };
-  if (d.body) b.b = [];
+  if (parts[1] !== undefined) { if (key === 'call') a.f = parts[1]; else a.name = parts[1]; }
+  const b = isRep(key) ? { r: key, a } : { k: key, a };
+  if (d.body) { b.b = []; if (d.body === 2) b.e = []; }
   return b;
 }
-function buildPalette() {
-  $('palette').innerHTML = Object.keys(CATS).map((c) => {
-    const head = '<h4 class="' + c + '">' + CATS[c] + '</h4>';
-    const chips = (c === 'var') ? '<div id="var-chips" class="var-chips"></div>' : '';
-    const items = Object.keys(BK).filter((k) => BK[k].c === c).map((k) => '<div class="pi ' + c + '" draggable="true" data-new="' + k + '" title="' + esc(BK[k].d || BK[k].n) + '">' + BK[k].n + '</div>').join('');
-    return head + chips + items;
-  }).join('');
-  renderVarChips();
+function palItems(c) {
+  const ks = Object.keys(BK).filter((k) => BK[k].c === c && !BK[k].t.some((i) => Array.isArray(i) && i[0] === 'T'));
+  if (c === 'var') return varNames().map((n) => 'var|' + n).concat(ks);
+  if (c === 'hw') return ks.concat((state.io || []).filter((i) => !isOut(i)).map((i) => 'pinr|' + i.name));
+  if (c === 'fn') { const fl = fnNames(); return ['define'].concat(fl.length ? fl.map((n) => 'call|' + n) : ['call']); }
+  return ks;
 }
+var Z = (function () { try { return Math.min(1.6, Math.max(0.4, +localStorage.getItem('oledBZ') || 1)); } catch (x) { return 1; } })(), REG = [], PAL = false, palReady = false, palKey = '';
+function buildPalette() {
+  const pal = $('palette'), st = pal.scrollTop, saved = REG;
+  REG = []; PAL = true;
+  pal.innerHTML = Object.keys(CATS).map((c) => '<h4 id="cat-' + c + '">' + CATS[c] + '</h4>' + palItems(c).map((k) => {
+    const b = mk(k), key = k.split('|')[0], name = k.includes('|') ? k.slice(k.indexOf('|') + 1) : '';
+    const badge = (key === 'var' || key === 'pinr') && name
+      ? '<span class="pal-val" data-pv="' + esc(name) + '" title="Current value">' + esc(rv(name in state.vars ? state.vars[name] : 0)) + '</span>' : '';
+    return '<div class="pi" draggable="true" data-new="' + esc(k) + '">' + (isRep(key) ? rblk(b) : sblk(b, '')) + badge + '</div>';
+  }).join('')).join('');
+  PAL = false; REG = saved;
+  $('catrail').innerHTML = Object.keys(CATS).map((c) => '<button data-c="' + c + '" class="' + c + '"><i></i>' + CATS[c] + '</button>').join('');
+  palKey = palSig();
+  palReady = true;
+  paint(pal); pal.scrollTop = st;
+}
+const palSig = () => JSON.stringify([varNames(), (state.io || []).map((i) => [i.name, i.kind]), fnNames()]);
+function refreshPalette() {
+  if (!palReady || state.dragReporter) return;
+  if (palSig() !== palKey) buildPalette();
+}
+function renderVarChips() { refreshPalette(); }
+function renderPinChips() {}
 function fld(it, b) {
   const ty = it[0], key = it[1], val = b.a && key in b.a ? b.a[key] : it[2];
   const sel = (arr) => '<select data-f="' + key + '">' + arr.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
@@ -1167,20 +1427,100 @@ function fld(it, b) {
     return '<select data-f="' + key + '" data-varsel="1">' + opts.map(o => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>';
   }
   const listAttr = (ty === 's') ? ' list="vars"' : '';
-  const ph = (ty === 's') ? ' placeholder="value or {var}"' : '';
+  const ph = (ty === 's') ? ' placeholder="value / {var} / read(pin)"' : '';
   return '<input class="sl-' + ty + '" title="' + ({ v: 'variable name', n: 'number', s: 'number, variable name, or text' }[ty] || '') + '" data-f="' + key + '" value="' + esc(val) + '" size="' + Math.max(3, String(val).length + 1) + '"' + listAttr + ph + '>';
 }
-function blkHtml(list, base) {
-  return list.map((b, i) => {
-    const p = base + i, d = BK[b.k];
-    if (!d) return '';
-    return '<div class="blk ' + d.c + (d.body ? ' c-body' : '') + '" data-p="' + p + '"><div class="bh" draggable="true">' + d.t.map((it) => (typeof it === 'string' ? esc(it) : fld(it, b))).join('') +
-      '<button class="bx" data-del="' + p + '" title="Delete this block">✕</button></div>' +
-      (d.body ? '<div class="bb" data-l="' + p + '.">' + blkHtml(b.b || [], p + '.') + '</div><div class="bfoot"></div>' : '') + '</div>';
-  }).join('');
+function fixLegacy(b) {
+  const a = b.a;
+  if ((b.k !== 'if' && b.k !== 'until') || !a || a.c !== undefined || a.o === undefined) return;
+  const o = a.o, g = { '>': 'gt', '<': 'lt', '=': 'eq' };
+  const base = { r: g[o] || (o === '≠' ? 'eq' : o === '≥' ? 'lt' : 'gt'), a: { x: a.l, y: a.r } };
+  a.c = (o === '≠' || o === '≥' || o === '≤') ? { r: 'not', a: { x: base } } : base;
+  delete a.l; delete a.o; delete a.r;
+}
+function rowHtml(d, b) { return d.t.map((it) => (typeof it === 'string' ? '<span class="tx">' + esc(it) + '</span>' : slot(it, b))).join(''); }
+function slot(it, b) {
+  const ty = it[0], key = it[1], v = b.a[key];
+  if (ty === 'T') {
+    const nm = b.a.name || '', io = b.r === 'pinr' ? state.io.find((x) => x.name === nm) : null;
+    return '<span class="tx">' + esc((io ? (io.kind === 'ain' ? 'analog ' : 'digital ') : '') + nm) + '</span>';
+  }
+  if (ty === 'n' || ty === 's' || ty === 'b') {
+    const at = ' data-sl="' + key + '" data-t="' + ty + '"';
+    if (v && typeof v === 'object') return '<span class="slot has"' + at + '>' + rblk(v) + '</span>';
+    if (ty === 'b') return '<span class="slot b"' + at + '></span>';
+    const val = v == null ? it[2] : v;
+    return '<span class="slot"' + at + '><input data-f="' + key + '" value="' + esc(val) + '" size="' + Math.max(2, String(val).length + 1) + '"></span>';
+  }
+  if (ty === 'f') {
+    const names = fnNames(), cur = b.a[key] || '', o = [['', '(pick function)']].concat(names.map((n) => [n, n]));
+    if (cur && !names.includes(cur)) o.push([cur, cur]);
+    return '<select data-f="' + key + '">' + o.map((x) => '<option value="' + esc(x[0]) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select>';
+  }
+  if (ty === 'm') {
+    const opts = b.k === 'pin' ? ['digital', 'pwm'] : ['digital', 'analog'], cur = b.a[key] || it[2];
+    return '<select data-f="' + key + '">' + opts.map((o) => '<option value="' + o + '"' + (o === cur ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+  }
+  const inner = fld(it, b);
+  // Variable-name dropdowns can also receive a variable / pin reporter oval.
+  return ty === 'v' ? '<span class="slot vslot" data-sl="' + key + '" data-t="v">' + inner + '</span>' : inner;
+}
+function rblk(r) {
+  const d = BK[r.r]; if (!d) return '';
+  r.a = r.a || {};
+  const id = REG.push(r) - 1;
+  return '<span class="rep ' + d.c + '" data-s="' + d.s + '" data-i="' + id + '"' + (PAL ? '' : ' draggable="true"') + '>' + rowHtml(d, r) + '</span>';
+}
+function sblk(b, p) {
+  const d = BK[b.k]; if (!d) return '';
+  b.a = b.a || {}; fixLegacy(b);
+  const id = REG.push(b) - 1;
+  let h = '<div class="blk ' + d.c + '" data-s="' + d.s + '"' + (d.end ? ' data-end="1"' : '') + ' data-i="' + id + '"' + (PAL ? '' : ' data-p="' + p + '"') + '><div class="bh"' + (PAL ? '' : ' draggable="true"') + '>' + rowHtml(d, b) + '</div>';
+  if (d.body) {
+    h += '<div class="bb" data-l="' + p + '.">' + blkHtml(b.b || [], p + '.') + '</div>';
+    if (d.body === 2) h += '<div class="bh els"><span class="tx">else</span></div><div class="bb" data-l="' + p + '.e.">' + blkHtml(b.e || [], p + '.e.') + '</div>';
+    h += '<div class="bfoot"></div>';
+  }
+  return h + '</div>';
+}
+function blkHtml(list, base) { return list.map((b, i) => sblk(b, base + i)).join(''); }
+/* SVG outlines */
+const SVGNS = 'http://www.w3.org/2000/svg';
+function shapePath(el, s, W, H) {
+  const top = 'M0,4Q0,0 4,0H15l4,4h12l4,-4H' + (W - 4) + 'Q' + W + ',0 ' + W + ',4';
+  const end = (y, bump) => 'V' + (y - 4) + 'Q' + W + ',' + y + ' ' + (W - 4) + ',' + y + (bump ? 'H35l-4,4h-12l-4,-4' : '') + 'H4Q0,' + y + ' 0,' + (y - 4) + 'Z';
+  if (s === 'stack') return top + end(H, 1);
+  if (s === 'cap') return top + end(H, 0);
+  if (s === 'hat') return 'M0,18C4,8 24,0 54,0C84,0 96,18 122,18H' + (W - 4) + 'Q' + W + ',18 ' + W + ',22' + end(H, 1);
+  if (s === 'rep') { const r = H / 2; return 'M' + r + ',0H' + (W - r) + 'A' + r + ',' + r + ' 0 0 1 ' + (W - r) + ',' + H + 'H' + r + 'A' + r + ',' + r + ' 0 0 1 ' + r + ',0Z'; }
+  if (s === 'bool') { const h = H / 2; return 'M' + h + ',0H' + (W - h) + 'L' + W + ',' + h + 'L' + (W - h) + ',' + H + 'H' + h + 'L0,' + h + 'Z'; }
+  const I = 16, kids = [...el.children].filter((c) => c.tagName !== 'svg'), rows = [];
+  let F = 24, y = 0, d = top;
+  kids.forEach((c, i) => {
+    if (c.classList.contains('bh')) rows.push([c.offsetHeight, kids[i + 1] && kids[i + 1].classList.contains('bb') ? kids[i + 1].offsetHeight : 0]);
+    else if (c.classList.contains('bfoot')) F = c.offsetHeight;
+  });
+  rows.forEach(([h, m]) => {
+    y += h;
+    d += 'V' + (y - 4) + 'Q' + W + ',' + y + ' ' + (W - 4) + ',' + y + 'H' + (I + 35) + 'l-4,4h-12l-4,-4H' + I + 'V' + (y + m);
+    y += m;
+    d += 'H' + (I + 15) + 'l4,4h12l4,-4H' + (W - 4) + 'Q' + W + ',' + y + ' ' + W + ',' + (y + 4);
+  });
+  return d + end(y + F, !el.dataset.end);
+}
+function paint(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-s]').forEach((el) => {
+    const old = el.querySelector(':scope>svg.bg'); if (old) old.remove();
+    const W = el.offsetWidth, H = el.offsetHeight; if (!W) return;
+    const svg = document.createElementNS(SVGNS, 'svg'), p = document.createElementNS(SVGNS, 'path');
+    svg.setAttribute('class', 'bg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    p.setAttribute('d', shapePath(el, el.dataset.s, W, H));
+    svg.appendChild(p); el.insertBefore(svg, el.firstChild);
+  });
 }
 function currentScenario() { return state.scenarios[state.scenarioIndex] || null; }
-function listAt(l) { let list = currentScenario().blocks; l.split('.').filter(Boolean).forEach((i) => { list = list[+i].b; }); return list; }
+function listAt(l) { let cur = currentScenario().blocks, blk = null; l.split('.').filter(Boolean).forEach((i) => { if (i === 'e') cur = blk.e || (blk.e = []); else if (i[0] === 'f') { cur = currentScenario().free[+i.slice(1)].blocks; blk = null; } else { blk = cur[+i]; cur = blk.b; } }); return cur; }
 function blockAt(p) { const parts = p.split('.'), i = +parts.pop(); return listAt(parts.join('.'))[i]; }
 const TRIGGERS = { run: 'starts on ▶ Run', button: 'starts on a screen button', connect: 'starts when the device connects', loop: 'repeats until ■ Stop' };
 function triggerText(sc) {
@@ -1207,9 +1547,33 @@ function renderScenarios() {
   renderStepList();
 }
 function renderStepList() {
-  const sc = currentScenario();
-  $('script').innerHTML = '<div id="dropbar"></div><div class="hat">▶ ' + esc(triggerText(sc)) + '</div>' + (sc ? blkHtml(sc.blocks, '') : '') +
-    (sc && !sc.blocks.length ? '<p class="hint" style="margin:14px 4px;max-width:300px">Click a block on the left or drag it here. Blocks connect peg to notch. Blocks with a mouth (forever, repeat, if) hold other blocks inside. Drag a block back to the left column to delete it.</p>' : '');
+  const sc = currentScenario(), box = $('script'), st = box.scrollTop, sl = box.scrollLeft;
+  REG = []; PAL = false; lastSlot = null;
+  const pos = (o) => ' style="left:' + (o.x || 0) + 'px;top:' + (o.y || 0) + 'px"';
+  let h = '<div id="sz" style="zoom:' + Z + '"><div id="dropbar"></div>';
+  if (sc) {
+    sc.free = (sc.free || []).filter((f) => f.def || f.rep || (f.blocks && f.blocks.length));
+    h += '<div class="fs" data-l=""' + pos({ x: sc.mx == null ? 24 : sc.mx, y: sc.my == null ? 24 : sc.my }) + '><div class="hat" data-s="hat" data-fs="main" draggable="true"><div class="bh">' + esc(triggerText(sc)) + '</div></div>' + blkHtml(sc.blocks, '') +
+      (!sc.blocks.length ? '<p class="hint" style="margin:14px 4px;width:280px;white-space:normal">Drag blocks from the palette and snap them under the yellow hat. Blocks dropped on empty space stay there as loose stacks and are ignored when the script runs. Drag empty space to pan. Make your own blocks in Functions: a <b>define</b> hat plus <b>call</b>. Right-click a block to duplicate or delete it.</p>' : '') + '</div>';
+    sc.free.forEach((f, n) => {
+      if (f.rep) { h += '<div class="fs loose"' + pos(f) + '>' + rblk(f.rep) + '</div>'; return; }
+      const id = REG.push({ a: f }) - 1;
+      h += '<div class="fs' + (f.def ? '' : ' loose') + '" data-l="f' + n + '."' + pos(f) + '>' +
+        (f.def ? '<div class="hat fn" data-s="hat" data-fs="' + n + '" data-i="' + id + '" draggable="true"><div class="bh"><span class="tx">define </span><span class="slot nd"><input data-f="name" value="' + esc(f.name) + '" size="' + Math.max(3, String(f.name).length + 1) + '"></span></div></div>' : '') +
+        blkHtml(f.blocks, 'f' + n + '.') + '</div>';
+    });
+  }
+  box.innerHTML = h + '</div>';
+  paint(box); fitCanvas();
+  box.scrollTop = st; box.scrollLeft = sl;
+  refreshPalette();
+}
+function fitCanvas() {
+  const sz = $('sz'); if (!sz) return;
+  let w = 0, h = 0;
+  sz.querySelectorAll(':scope>.fs').forEach((f) => { w = Math.max(w, f.offsetLeft + f.offsetWidth); h = Math.max(h, f.offsetTop + f.offsetHeight); });
+  const vw = scriptEl.clientWidth / Z, vh = scriptEl.clientHeight / Z;
+  sz.style.minWidth = 'max(100%,' + Math.round(w + vw) + 'px)'; sz.style.minHeight = 'max(100%,' + Math.round(h + vh) + 'px)';
 }
 function runTriggered(kind, widgetId) {
   const found = state.scenarios.find((sc, i) => sc.trigger === kind && (kind !== 'button' || sc.button === widgetId));
@@ -1238,130 +1602,348 @@ function defaultScenario() {
 
 /* editing */
 const scriptEl = $('script');
+var dragOff = { x: 12, y: 12 }, dragSrc = '', lastSlot = null, pt = 0;
+const argsOf = (el) => { const b = el.closest('[data-i]'); return b ? REG[+b.dataset.i] : null; };
+const repaint = () => { cancelAnimationFrame(pt); pt = requestAnimationFrame(() => { paint(scriptEl); fitCanvas(); }); };
 scriptEl.addEventListener('input', (e) => {
-  const f = e.target.dataset.f, blk = e.target.closest('.blk');
-  if (!f || !blk) return;
-  blockAt(blk.dataset.p).a[f] = e.target.value;
-  autosave();
+  const f = e.target.dataset.f, b = argsOf(e.target);
+  if (!f || !b) return;
+  b.a[f] = e.target.value;
+  if (e.target.tagName === 'INPUT') e.target.size = Math.max(2, e.target.value.length + 1);
+  autosave(); repaint();
 });
 scriptEl.addEventListener('change', (e) => {
-  const f = e.target.dataset.f, blk = e.target.closest('.blk');
-  if (!f || !blk) return;
+  const f = e.target.dataset.f, b = argsOf(e.target);
+  if (!f || !b) return;
   if (e.target.dataset.varsel === '1' && e.target.value === '__new__') {
     const name = prompt('New variable name');
     if (name && name.trim()) {
       const v = name.trim().replace(/[^a-zA-Z0-9_]/g, '_');
       setVar(v, state.vars[v] ?? 0);
-      blockAt(blk.dataset.p).a[f] = v;
+      b.a[f] = v;
       renderStepList(); saveScene(true);
-    } else {
-      renderStepList();
-    }
+    } else renderStepList();
     return;
   }
-  if (e.target.tagName === 'SELECT') { blockAt(blk.dataset.p).a[f] = e.target.value; saveScene(true); }
+  if (f === 'name' && b.a.blocks) {
+    const sc = currentScenario(), old = fnOld;
+    let nm = String(b.a.name || '').trim().replace(/\s+/g, '_') || old || 'func';
+    const taken = (n) => (sc.free || []).some((o) => o !== b.a && o.def && o.name === n);
+    if (taken(nm)) { let i = 2; while (taken(nm + i)) i++; nm += i; }
+    b.a.name = nm;
+    if (old && old !== nm) {
+      const walk = (list) => (list || []).forEach((x) => { if (x.k === 'call' && x.a && x.a.f === old) x.a.f = nm; walk(x.b); walk(x.e); const t = x.a || {}; });
+      walk(sc.blocks); (sc.free || []).forEach((o) => walk(o.blocks));
+    }
+    renderStepList(); autosave(); return;
+  }
+  if (e.target.tagName === 'SELECT') { b.a[f] = e.target.value; saveScene(true); repaint(); }
 });
-scriptEl.addEventListener('click', (e) => {
-  const p = e.target.dataset.del;
-  if (p === undefined) return;
-  const parts = p.split('.'), i = +parts.pop();
-  listAt(parts.join('.')).splice(i, 1);
+var fnOld = '';
+document.addEventListener('focusin', (e) => {
+  if (e.target.matches && e.target.matches('#script .hat.fn input[data-f="name"]')) { const hb = argsOf(e.target); fnOld = hb ? hb.a.name : ''; }
+  const i = e.target.closest && e.target.closest('#script .slot input,#script .slot select');
+  if (i) { const s = i.closest('.slot'); lastSlot = { b: argsOf(i), f: i.dataset.f, t: s ? s.dataset.t : '' }; }
+});
+function detachRep(el, obj) {
+  const slot = el && el.closest('.slot');
+  if (slot) clearSlot(slot);
+  else { const sc = currentScenario(); sc.free = (sc.free || []).filter((f) => f.rep !== obj); }
+}
+function clearSlot(s) { const h = argsOf(s), k = s.dataset.sl; if (s.dataset.t === 'b') delete h.a[k]; else h.a[k] = ''; }
+/* context menu */
+const bmenu = document.createElement('div'); bmenu.id = 'ctx'; document.body.appendChild(bmenu);
+scriptEl.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('.rep,.blk,.hat.fn');
+  if (!el) return;
+  e.preventDefault();
+  bmenu._el = el;
+  const isB = el.classList.contains('blk');
+  bmenu.innerHTML = (isB ? '<button data-a="dup">Duplicate</button>' : '') + '<button data-a="del">' + (el.classList.contains('hat') ? 'Delete function' : 'Delete') + '</button>';
+  bmenu.style.cssText = 'display:block;left:' + e.clientX + 'px;top:' + e.clientY + 'px';
+});
+document.addEventListener('click', (e) => {
+  const a = bmenu.contains(e.target) && e.target.dataset.a, el = bmenu._el;
+  bmenu.style.display = 'none';
+  if (!a || !el) return;
+  if (el.classList.contains('hat')) currentScenario().free.splice(+el.dataset.fs, 1);
+  else if (el.classList.contains('rep')) detachRep(el, REG[+el.dataset.i]);
+  else {
+    const parts = el.dataset.p.split('.'), i = +parts.pop(), list = listAt(parts.join('.'));
+    if (a === 'del') list.splice(i, 1); else list.splice(i + 1, 0, JSON.parse(JSON.stringify(list[i])));
+  }
   renderStepList(); autosave();
 });
-let dragSrc = '';
+/* drag & drop */
+const dragBase = () => (dragSrc.startsWith('new:') ? dragSrc.slice(4).split('|')[0] : '');
+const dragIsRep = () => dragSrc.startsWith('mr:') || (dragSrc.startsWith('new:') && isRep(dragBase()));
+const dragIsBool = () => (dragSrc.startsWith('mr:') ? (BK[(REG[+dragSrc.slice(3)] || {}).r] || {}).s === 'bool' : (BK[dragBase()] || {}).s === 'bool');
+const dragRepKey = () => (dragSrc.startsWith('mr:') ? (REG[+dragSrc.slice(3)] || {}).r : dragBase());
+const dragIsVarRep = () => dragIsRep() && (dragRepKey() === 'var' || dragRepKey() === 'pinr');
+const slotAt = (e) => e.target.closest && e.target.closest('.slot');
+function okSlot(s) {
+  if (!s.dataset.sl) return false;
+  if (s.dataset.t === 'b' && !dragIsBool()) return false;
+  if (s.dataset.t === 'v' && !dragIsVarRep()) return false;
+  if (dragSrc.startsWith('mr:')) { const me = scriptEl.querySelector('[data-i="' + dragSrc.slice(3) + '"]'); if (me && me.contains(s)) return false; }
+  return true;
+}
+function hl(s) { scriptEl.querySelectorAll('.slot.hl').forEach((x) => x.classList.remove('hl')); if (s) s.classList.add('hl'); }
 function dropTarget(e) {
-  const zone = e.target.closest('[data-l]');
-  if (!zone || !currentScenario()) return null;
-  if (dragSrc.startsWith('mv:') && zone.dataset.l.startsWith(dragSrc.slice(3) + '.')) return null;
-  const hat = e.target.closest('.hat'), blk = e.target.closest('.blk');
-  if (hat) return { list: listAt(''), idx: 0, el: hat, after: true };
-  if (blk && blk.parentElement === zone) {
-    const parts = blk.dataset.p.split('.'), i = +parts.pop(), r = blk.getBoundingClientRect(), after = e.clientY > r.top + 15;
-    return { list: listAt(parts.join('.')), idx: i + (after ? 1 : 0), el: blk, after };
-  }
-  const kids = [...zone.children].filter((c) => c.classList.contains('blk'));
-  return { list: listAt(zone.dataset.l), idx: kids.length, el: kids[kids.length - 1] || zone, after: true, empty: !kids.length };
+  if (!currentScenario() || dragBase() === 'define' || dragSrc.startsWith('mf:')) return null;
+  let cap = false, srcP = null, ps = null, si = -1;
+  if (dragSrc.startsWith('mv:')) {
+    srcP = dragSrc.slice(3); ps = srcP.split('.'); si = +ps.pop();
+    const lst = listAt(ps.join('.')), last = lst[lst.length - 1];
+    cap = !!last && isCap(last.k);
+  } else if (dragSrc.startsWith('new:')) cap = isCap(dragBase());
+  else return null;
+  /* magnet snapping: the dragged block's top-left corner is pulled to the nearest connection point */
+  const tlx = e.clientX - dragOff.x * Z, tly = e.clientY - dragOff.y * Z;
+  const base = ps ? ps.join('.') : '', srcList = ps ? listAt(base) : null;
+  let best = null, bd = 64;
+  scriptEl.querySelectorAll('[data-l]').forEach((zone) => {
+    const zl = zone.dataset.l.split('.').filter(Boolean);
+    if (ps && zl.length > ps.length && zl.slice(0, ps.length).join('.') === base && +zl[ps.length] >= si) return;
+    const L = listAt(zone.dataset.l);
+    if (!L) return;
+    const kids = [...zone.children].filter((c) => c.classList.contains('blk'));
+    const hat = [...zone.children].find((c) => c.classList.contains('hat'));
+    const cands = [];
+    if (hat) { const r = hat.getBoundingClientRect(); cands.push({ idx: 0, x: r.left, y: r.bottom, el: hat, after: true }); }
+    else if (!kids.length) { const r = zone.getBoundingClientRect(); cands.push({ idx: 0, x: r.left, y: r.top, el: zone, after: true, empty: true }); }
+    else { const r = kids[0].getBoundingClientRect(); cands.push({ idx: 0, x: r.left, y: r.top, el: kids[0], after: false }); }
+    kids.forEach((k, i) => { const r = k.getBoundingClientRect(); cands.push({ idx: i + 1, x: r.left, y: r.bottom, el: k, after: true }); });
+    cands.forEach((c) => {
+      if (cap && c.idx < L.length) return;
+      if (c.idx > 0 && L[c.idx - 1] && isCap(L[c.idx - 1].k)) return;
+      if (srcList && L === srcList && c.idx > si) return;
+      const d = Math.hypot(tlx - c.x, tly - c.y);
+      if (d < bd) { bd = d; best = Object.assign({ list: L }, c); }
+    });
+  });
+  return best;
+}
+function slotNear(e) {
+  const s = slotAt(e);
+  if (s && okSlot(s)) return s;
+  const tlx = e.clientX - dragOff.x * Z, tly = e.clientY - dragOff.y * Z + 11 * Z;
+  let best = null, bd = 48;
+  scriptEl.querySelectorAll('.slot[data-sl]').forEach((sl) => {
+    if (!okSlot(sl)) return;
+    const r = sl.getBoundingClientRect(), d = Math.hypot(tlx - r.left, tly - (r.top + r.height / 2));
+    if (d < bd) { bd = d; best = sl; }
+  });
+  return best;
 }
 function showBar(t) {
-  const bar = $('dropbar');
-  if (!bar) return;
+  const bar = $('dropbar'), sz = $('sz');
+  if (!bar || !sz) return;
   if (!t) { bar.style.display = 'none'; return; }
-  const r = t.el.getBoundingClientRect(), sr = scriptEl.getBoundingClientRect();
+  const r = t.el.getBoundingClientRect(), sr = sz.getBoundingClientRect(), z = Z;
   Object.assign(bar.style, {
     display: 'block',
-    left: r.left - sr.left + scriptEl.scrollLeft + (t.empty ? 8 : 0) + 'px',
-    top: (t.empty ? r.top + 6 : t.after ? r.bottom : r.top) - sr.top + scriptEl.scrollTop - 2 + 'px',
-    width: (t.empty ? 160 : Math.max(120, r.width)) + 'px'
+    left: (r.left - sr.left) / z + (t.empty ? 8 : 0) + 'px',
+    top: ((t.empty ? r.top + 6 * z : t.after ? r.bottom + 2 * z : r.top) - sr.top) / z - 2 + 'px',
+    width: (t.empty ? 160 : Math.max(120, r.width / z)) + 'px'
   });
 }
 scriptEl.addEventListener('dragstart', (e) => {
-  const blk = e.target.closest && e.target.closest('.blk');
-  if (!blk) return;
-  dragSrc = 'mv:' + blk.dataset.p;
+  const q = (sel) => e.target.closest && e.target.closest(sel), h = q('.hat[data-fs]'), r = q('.rep'), blk = q('.blk'), el = h || r || blk;
+  if (!el) return;
+  dragSrc = h ? 'mf:' + h.dataset.fs : r ? 'mr:' + r.dataset.i : 'mv:' + blk.dataset.p;
+  const bb = el.getBoundingClientRect();
+  dragOff = { x: (e.clientX - bb.left) / Z, y: (e.clientY - bb.top) / Z };
   e.dataTransfer.setData('text', dragSrc);
-  e.dataTransfer.setDragImage(blk, 16, 12);
+  e.dataTransfer.setDragImage(el, e.clientX - bb.left, e.clientY - bb.top);
 });
-scriptEl.addEventListener('dragover', (e) => { e.preventDefault(); showBar(dropTarget(e)); });
-scriptEl.addEventListener('dragleave', (e) => { if (!scriptEl.contains(e.relatedTarget)) showBar(null); });
-scriptEl.addEventListener('dragend', () => showBar(null));
+scriptEl.addEventListener('dragover', (e) => {
+  e.preventDefault(); hl(null);
+  if (dragIsRep()) { showBar(null); const s = slotNear(e); if (s) hl(s); return; }
+  showBar(dropTarget(e));
+});
+scriptEl.addEventListener('dragleave', (e) => { if (!scriptEl.contains(e.relatedTarget)) { showBar(null); hl(null); } });
+scriptEl.addEventListener('dragend', () => { showBar(null); hl(null); });
 scriptEl.addEventListener('drop', (e) => {
-  // Drop variable name into a field
-  const field = e.target.closest && e.target.closest('input[data-f],select[data-f]');
-  if (field) {
-    const vname = e.dataTransfer.getData('text/var') || (! (e.dataTransfer.getData('text')||'').startsWith('new:') && ! (e.dataTransfer.getData('text')||'').startsWith('mv:') ? e.dataTransfer.getData('text/plain') : '');
-    if (vname) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (field.tagName === 'SELECT') {
-        let opt = Array.from(field.options).find(o => o.value === vname);
-        if (!opt) { opt = document.createElement('option'); opt.value = vname; opt.textContent = vname; field.insertBefore(opt, field.lastElementChild || null); }
-        field.value = vname;
-        field.dispatchEvent(new Event('change', { bubbles: true }));
-      } else {
-        field.value = vname;
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      return;
+  e.preventDefault(); hl(null); showBar(null);
+  const data = e.dataTransfer.getData('text') || dragSrc, sc = currentScenario();
+  const done = () => { dragSrc = ''; renderStepList(); autosave(); };
+  if (dragIsRep()) {
+    const s = slotNear(e);
+    let obj, from = null;
+    if (data.startsWith('mr:')) { const id = +data.slice(3); from = scriptEl.querySelector('[data-i="' + id + '"]'); obj = REG[id]; }
+    else obj = mk(data.slice(4));
+    if (s) {
+      if (from) detachRep(from, obj);
+      // A variable-name slot stores the name, not the reporter object.
+      if (s.dataset.t === 'v') argsOf(s).a[s.dataset.sl] = String((obj && obj.a && obj.a.name) || '');
+      else if (obj) argsOf(s).a[s.dataset.sl] = obj;
+      return done();
     }
+    /* no slot nearby: leave the reporter loose on the canvas (ignored when the script runs) */
+    if (!sc) { dragSrc = ''; return; }
+    const szr = $('sz').getBoundingClientRect();
+    const px = Math.max(0, Math.round((e.clientX - szr.left) / Z - dragOff.x)), py = Math.max(0, Math.round((e.clientY - szr.top) / Z - dragOff.y));
+    sc.free = sc.free || [];
+    const mine = sc.free.find((f) => f.rep === obj);
+    if (mine) { mine.x = px; mine.y = py; }
+    else { if (from) detachRep(from, obj); sc.free.push({ x: px, y: py, rep: obj }); }
+    return done();
   }
-  e.preventDefault();
-  const t = dropTarget(e), data = e.dataTransfer.getData('text') || dragSrc;
-  showBar(null);
-  if (!t) return;
-  let idx = t.idx;
-  if (data.startsWith('new:')) t.list.splice(idx, 0, mk(data.slice(4)));
+  if (!sc) return;
+  const t = (data.startsWith('mf:') || data === 'new:define') ? null : dropTarget(e);
+  if (!t) {
+    const szr = $('sz').getBoundingClientRect();
+    const px = Math.max(0, Math.round((e.clientX - szr.left) / Z - dragOff.x)), py = Math.max(0, Math.round((e.clientY - szr.top) / Z - dragOff.y));
+    sc.free = sc.free || [];
+    if (data.startsWith('mf:')) {
+      const o = data === 'mf:main' ? null : sc.free[+data.slice(3)];
+      if (o) { o.x = px; o.y = py; } else { sc.mx = px; sc.my = py; }
+    } else if (data === 'new:define') sc.free.push({ def: 1, name: newFnName(), x: px, y: py, blocks: [] });
+    else if (data.startsWith('new:')) sc.free.push({ x: px, y: py, blocks: [mk(data.slice(4))] });
+    else if (data.startsWith('mv:')) {
+      const parts = data.slice(3).split('.'), si = +parts.pop();
+      sc.free.push({ x: px, y: py, blocks: listAt(parts.join('.')).splice(si) });
+    } else return;
+    return done();
+  }
+  if (data.startsWith('new:')) t.list.splice(t.idx, 0, mk(data.slice(4)));
   else if (data.startsWith('mv:')) {
-    const parts = data.slice(3).split('.'), si = +parts.pop(), src = listAt(parts.join('.')), moved = src.splice(si, 1)[0];
-    if (src === t.list && si < idx) idx--;
-    t.list.splice(idx, 0, moved);
+    const parts = data.slice(3).split('.'), si = +parts.pop(), tail = listAt(parts.join('.')).splice(si);
+    t.list.splice(t.idx, 0, ...tail);
   } else return;
-  dragSrc = '';
-  renderStepList(); autosave();
+  done();
 });
-$('palette').addEventListener('dragstart', (e) => {
-  const it = e.target.closest('.pi');
-  if (it) { dragSrc = 'new:' + it.dataset.new; e.dataTransfer.setData('text', dragSrc); }
-});
-$('palette').addEventListener('dragover', (e) => e.preventDefault());
-$('palette').addEventListener('drop', (e) => {
+/* panning: hold the left (or middle) mouse button on empty space and drag */
+scriptEl.addEventListener('pointerdown', (e) => {
+  const mid = e.button === 1;
+  if (e.button !== 0 && !mid) return;
+  if (!mid && e.target.closest && e.target.closest('.blk,.rep,.hat,input,select,button,textarea,a')) return;
   e.preventDefault();
-  const data = e.dataTransfer.getData('text');
-  if (!data.startsWith('mv:')) return;
-  const parts = data.slice(3).split('.'), i = +parts.pop();
-  listAt(parts.join('.')).splice(i, 1);
-  renderStepList(); autosave();
+  const sx = e.clientX, sy = e.clientY, sl = scriptEl.scrollLeft, st = scriptEl.scrollTop;
+  scriptEl.setPointerCapture(e.pointerId); scriptEl.classList.add('pan');
+  const mv = (ev) => { scriptEl.scrollLeft = sl - (ev.clientX - sx); scriptEl.scrollTop = st - (ev.clientY - sy); };
+  const up = () => { scriptEl.classList.remove('pan'); scriptEl.removeEventListener('pointermove', mv); scriptEl.removeEventListener('pointerup', up); scriptEl.removeEventListener('pointercancel', up); };
+  scriptEl.addEventListener('pointermove', mv); scriptEl.addEventListener('pointerup', up); scriptEl.addEventListener('pointercancel', up);
 });
-$('palette').addEventListener('click', (e) => {
+scriptEl.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
+/* palette */
+const palEl = $('palette');
+palEl.addEventListener('dragstart', (e) => {
+  const it = e.target.closest('.pi');
+  if (!it) return;
+  dragSrc = 'new:' + it.dataset.new; state.dragReporter = true; dragOff = { x: 14, y: 14 };
+  e.dataTransfer.setData('text', dragSrc);
+  e.dataTransfer.setDragImage(it, 10, 10);
+});
+palEl.addEventListener('dragend', () => { state.dragReporter = false; dragSrc = ''; refreshPalette(); });
+palEl.addEventListener('dragover', (e) => e.preventDefault());
+palEl.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const data = e.dataTransfer.getData('text') || dragSrc;
+  if (data.startsWith('mv:')) {
+    const parts = data.slice(3).split('.'), i = +parts.pop();
+    listAt(parts.join('.')).splice(i);
+  } else if (data.startsWith('mr:')) {
+    const el = scriptEl.querySelector('[data-i="' + data.slice(3) + '"]');
+    if (el) detachRep(el, REG[+data.slice(3)]);
+  } else if (data.startsWith('mf:') && data !== 'mf:main') currentScenario().free.splice(+data.slice(3), 1);
+  else return;
+  dragSrc = ''; renderStepList(); autosave();
+});
+palEl.addEventListener('click', (e) => {
   const it = e.target.closest('.pi'), sc = currentScenario();
-  if (it && sc) { sc.blocks.push(mk(it.dataset.new)); renderStepList(); autosave(); }
+  if (!it || !sc) return;
+  const k = it.dataset.new;
+  if (k === 'define') {
+    let y = 24; $('sz').querySelectorAll(':scope>.fs').forEach((f) => { y = Math.max(y, f.offsetTop + f.offsetHeight + 30); });
+    (sc.free = sc.free || []).push({ def: 1, name: newFnName(), x: 24, y, blocks: [] });
+    renderStepList(); autosave(); return;
+  }
+  if (isRep(k.split('|')[0])) {
+    const obj = mk(k);
+    if (lastSlot && lastSlot.b) {
+      if (lastSlot.t === 'v') {
+        if (obj.r === 'var' || obj.r === 'pinr') {
+          lastSlot.b.a[lastSlot.f] = String(obj.a.name || '');
+          renderStepList(); autosave(); return;
+        }
+      } else if (obj) {
+        lastSlot.b.a[lastSlot.f] = obj;
+        renderStepList(); autosave(); return;
+      }
+    }
+    let y = 24; $('sz').querySelectorAll(':scope>.fs').forEach((f) => { y = Math.max(y, f.offsetTop + f.offsetHeight + 30); });
+    (sc.free = sc.free || []).push({ x: 24, y, rep: obj });
+    renderStepList(); autosave();
+    return;
+  }
+  const last = sc.blocks[sc.blocks.length - 1];
+  if (last && isCap(last.k)) { log('Nothing can go below a "stop" or "forever" block.'); return; }
+  sc.blocks.push(mk(k)); renderStepList(); autosave();
 });
+$('catrail').addEventListener('click', (e) => {
+  const b = e.target.closest('button'), h = b && $('cat-' + b.dataset.c);
+  if (h) palEl.scrollTo({ top: h.offsetTop - 8, behavior: 'smooth' });
+});
+function setZoom(z) {
+  Z = Math.min(1.6, Math.max(0.4, Math.round(z * 100) / 100));
+  try { localStorage.setItem('oledBZ', Z); } catch (x) {}
+  const sz = $('sz'); if (sz) sz.style.zoom = Z;
+  $('bz-v').textContent = Math.round(Z * 100) + '%';
+  paint(scriptEl);
+}
+function fitZoom() {
+  const sz = $('sz'); if (!sz) return;
+  sz.style.zoom = 1;
+  let w = 0; sz.querySelectorAll(':scope>.fs').forEach((c) => { w = Math.max(w, c.offsetLeft + c.offsetWidth); });
+  setZoom(w ? (scriptEl.clientWidth - 40) / w : 1);
+}
+(function () {
+  const bz = document.createElement('div'); bz.id = 'bz';
+  bz.innerHTML = '<button data-z="-" title="Zoom out">−</button><span id="bz-v">' + Math.round(Z * 100) + '%</span><button data-z="+" title="Zoom in">+</button><button data-z="fit" title="Fit width">⤢</button><button data-z="1" title="100%">1:1</button>';
+  $('scripts').appendChild(bz);
+  bz.addEventListener('click', (e) => {
+    const k = e.target.dataset.z;
+    if (k === '-') setZoom(Z - 0.1); else if (k === '+') setZoom(Z + 0.1); else if (k === 'fit') fitZoom(); else if (k === '1') setZoom(1);
+  });
+  scriptEl.addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(Z + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+})();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { paint(palEl); paint(scriptEl); });
 
 /* interpreter */
-const ev = (x) => { const t = String(x == null ? '' : x).trim(); if (t in state.vars) return state.vars[t]; const n = Number(t); return t === '' || isNaN(n) ? t : n; };
-function cmp(a) {
-  const l = ev(a.l), r = ev(a.r);
-  return { '>': l > r, '<': l < r, '=': l == r, '≠': l != r, '≥': l >= r, '≤': l <= r }[a.o];
+const ev = (x) => {
+  let t = String(x == null ? '' : x).trim();
+  const pin = t.match(/^read\s*\(\s*([^)]*)\s*\)$/i);
+  if (pin) return readPinValue(pin[1]);
+  const brace = t.match(/^\{([^{}]+)\}$/);
+  if (brace) t = brace[1].trim();
+  if (t in state.vars) return state.vars[t];
+  const n = Number(t);
+  return t === '' || isNaN(n) ? t : n;
+};
+const evx = (v) => { if (v && typeof v === 'object') { const f = RP[v.r]; return f ? f(v.a || {}) : 0; } return ev(v); };
+const N = (v) => Number(evx(v)) || 0;
+const B = (v) => { const r = evx(v); return r === true || (!!r && r !== 'false' && r !== '0' && Number(r) !== 0); };
+function cmpv(a) {
+  const x = evx(a.x), y = evx(a.y), nx = x === '' ? 0 : Number(x), ny = y === '' ? 0 : Number(y);
+  return isNaN(nx) || isNaN(ny) ? String(x).localeCompare(String(y)) : nx - ny;
 }
+const RP = {
+  add: (a) => N(a.x) + N(a.y), sub: (a) => N(a.x) - N(a.y), mul: (a) => N(a.x) * N(a.y),
+  div: (a) => (N(a.y) ? N(a.x) / N(a.y) : 0),
+  mod: (a) => (N(a.y) ? ((N(a.x) % N(a.y)) + N(a.y)) % N(a.y) : 0),
+  random: (a) => { let x = N(a.x), y = N(a.y); if (x > y) [x, y] = [y, x]; return Number.isInteger(x) && Number.isInteger(y) ? x + Math.floor(Math.random() * (y - x + 1)) : x + Math.random() * (y - x); },
+  round: (a) => Math.round(N(a.x)), abs: (a) => Math.abs(N(a.x)),
+  join: (a) => String(evx(a.x)) + String(evx(a.y)),
+  map: (a) => { const x = N(a.x), p = N(a.a), q = N(a.b), r = N(a.c), s = N(a.d); return p === q ? r : r + (x - p) * (s - r) / (q - p); },
+  gt: (a) => cmpv(a) > 0, lt: (a) => cmpv(a) < 0, eq: (a) => cmpv(a) === 0,
+  and: (a) => B(a.x) && B(a.y), or: (a) => B(a.x) || B(a.y), not: (a) => !B(a.x),
+  var: (a) => (a.name in state.vars ? state.vars[a.name] : 0),
+  pinr: (a) => readPinValue(a.name),
+  readpin: (a) => { const r = String(evx(a.n)).trim(); if (!findInputPin(r)) ensurePin(r, a.m === 'analog' ? 'ain' : 'din'); return readPinValue(r); },
+  timer: () => (performance.now() - (state.t0 || 0)) / 1000
+};
 function setVar(n, v) {
   n = String(n || '').trim();
   if (!n) return;
@@ -1375,10 +1957,13 @@ function setWidget(id, prop, raw) {
   const w = state.widgets.find((i) => i.id === id);
   if (!w) return;
   const o = state.rt[id] || (state.rt[id] = {});
-  const v = ev(raw);
+  const v = evx(raw);
   if (prop === 'text') o.label = String(v);
   else if (prop === 'visible') o.visible = !!Number(v);
-  else if (prop === 'scroll') { o.scroll = !!Number(v); }
+  else if (prop === 'scroll') {
+    o.scroll = !!Number(v);
+    if (o.scroll) state.animBase = performance.now();
+  }
   else if (prop === 'scrollSpeed') o.scrollSpeed = Math.max(5, Number(v) || 30);
   else if (prop === 'scrollDir') o.scrollDir = (String(v) === 'right' || Number(v) === 1) ? 'right' : 'left';
   else if (prop === 'x' || prop === 'y' || prop === 'w' || prop === 'h') {
@@ -1413,26 +1998,65 @@ function gotoWidget(id, x, y) {
   onVars();
   syncAnim();
 }
+function ensurePin(ref, kind) {
+  const key = String(ref == null ? '' : ref).trim();
+  if (!key) return null;
+  // Accept a Hardware-tab name, a GPIO number, "GPIO 2", "A2" or "D2".
+  let io = state.io.find((i) => i.name === key);
+  const num = key.match(/^(?:GPIO\s*|A|D)?\s*(\d+)$/i);
+  if (!io && num) io = state.io.find((i) => i.pin === Number(num[1]));
+  if (io) {
+    if (isOut(io) !== isOut({ kind })) { log('GPIO ' + io.pin + ' is already set up as ' + io.kind + ' in the Hardware tab.'); return null; }
+    if (io.kind !== kind) { io.kind = kind; renderIo(); saveScene(true); pushIo(); }
+    return io;
+  }
+  const n = num ? Number(num[1]) : NaN;
+  if (!Number.isInteger(n) || !pinsFor(kind).includes(n)) { log('GPIO ' + ref + ' cannot be used as ' + (KINDS.find((k) => k[0] === kind) || [0, kind])[1] + '. Allowed: ' + pinsFor(kind).join(', ')); return null; }
+  io = { name: 'gpio' + n, pin: n, kind };
+  state.io.push(io);
+  renderIo(); saveScene(true); pushIo();
+  return io;
+}
+function setPin(ref, mode, val) {
+  const key = String(ref == null ? '' : ref).trim();
+  let io = state.io.find((i) => i.name === key && isOut(i));
+  if (!io) io = ensurePin(key, mode === 'pwm' ? 'pwm' : 'dout');
+  if (io) setVar(io.name, val);
+}
 async function exec(list, tok) {
   for (const b of list) {
     if (tok !== state.runToken) return;
-    const a = b.a || {};
+    b.a = b.a || {}; fixLegacy(b);
+    const a = b.a, body = b.b || [];
     switch (b.k) {
-      case 'wait': await sleep((Number(ev(a.n)) || 0) * 1000); break;
-      case 'repeat': for (let i = 0, n = Number(ev(a.n)) || 0; i < n && tok === state.runToken; i++) { await exec(b.b, tok); await sleep(20); } break;
-      case 'forever': while (tok === state.runToken) { await exec(b.b, tok); await sleep(40); } break;
-      case 'if': if (cmp(a)) await exec(b.b, tok); break;
-      case 'until': while (tok === state.runToken && !cmp(a)) await sleep(50); break;
-      case 'set': case 'pin': setVar(a.v, ev(a.s)); break;
-      case 'change': setVar(a.v, (Number(state.vars[a.v]) || 0) + (Number(ev(a.s)) || 0)); break;
+      case 'wait': await sleep(N(a.n) * 1000); break;
+      case 'repeat': for (let i = 0, n = N(a.n); i < n && tok === state.runToken; i++) { await exec(body, tok); await sleep(20); } break;
+      case 'forever': while (tok === state.runToken) { await exec(body, tok); await sleep(40); } break;
+      case 'if': if (B(a.c)) await exec(body, tok); break;
+      case 'ifelse': await exec(B(a.c) ? body : (b.e || []), tok); break;
+      case 'until': while (tok === state.runToken && !B(a.c)) await sleep(50); break;
+      case 'repuntil': while (tok === state.runToken && !B(a.c)) { await exec(body, tok); await sleep(30); } break;
+      case 'stop': stopScenario(); return;
+      case 'call': {
+        const fs = ((state.runSc || currentScenario()).free || []).find((f) => f.def && f.name === a.f);
+        if (!fs) { log('Function not found: ' + (a.f || '(none)')); break; }
+        state.depth = (state.depth || 0) + 1;
+        try { if (state.depth > 100) { log('Function calls are nested too deep: ' + a.f); stopScenario(); return; } await exec(fs.blocks, tok); await sleep(1); } finally { state.depth--; }
+        break;
+      }
+      case 'set': setVar(a.v, evx(a.s)); break;
+      case 'pin': setPin(evx(a.v), a.m, N(a.s)); break;
+      case 'toggle': { const r = String(evx(a.v)).trim(), io = state.io.find((i) => i.name === r || String(i.pin) === r); setPin(r, io && io.kind, Number(io && state.vars[io.name]) ? 0 : 1); break; }
+      case 'change': setVar(a.v, (Number(state.vars[a.v]) || 0) + N(a.s)); break;
+      case 'rtimer': state.t0 = performance.now(); break;
       case 'widget': setWidget(a.w, a.p, a.s); break;
-      case 'move': moveWidget(a.w, Number(ev(a.dx)) || 0, Number(ev(a.dy)) || 0); break;
-      case 'goto': gotoWidget(a.w, Number(ev(a.x)) || 0, Number(ev(a.y)) || 0); break;
+      case 'move': moveWidget(a.w, N(a.dx), N(a.dy)); break;
+      case 'goto': gotoWidget(a.w, N(a.x), N(a.y)); break;
       case 'costume': applyCostume(Number(ev(a.c)) || 0, true); break;
       case 'nextcostume': applyCostume((state.costumeIndex + 1) % Math.max(1, state.costumes.length), true); break;
       case 'clear': case 'show': state.widgets.forEach((w) => { (state.rt[w.id] = state.rt[w.id] || {}).visible = b.k === 'show'; }); onVars(); break;
       case 'send': sendFrame(true); break;
-      case 'log': log(fmt(a.s)); break;
+      case 'log': log(a.s && typeof a.s === 'object' ? String(evx(a.s)) : fmt(a.s)); break;
     }
   }
 }
@@ -1446,6 +2070,7 @@ async function runScenario() {
   if (state.running) return;
   state.running = true;
   const tok = ++state.runToken;
+  state.t0 = performance.now(); state.runSc = sc; state.depth = 0;
   log('▶ "' + sc.name + '" started.');
   try { await exec(sc.blocks, tok); } catch (e) { log('Script error: ' + e.message); }
   if (tok !== state.runToken) return;
@@ -1487,6 +2112,12 @@ function updateVarsView() {
     if (r && el && document.activeElement !== el && r.name in state.vars) el.value = rv(state.vars[r.name]);
   });
   renderVarChips();
+  renderPinChips();
+  // Live value badges next to the variable/pin reporter ovals in the palette.
+  document.querySelectorAll('#palette [data-pv]').forEach((el) => {
+    const n = el.dataset.pv;
+    el.textContent = rv(n in state.vars ? state.vars[n] : 0);
+  });
   // refresh variable dropdowns in blocks so newly created vars appear
   document.querySelectorAll('select[data-varsel="1"]').forEach(sel => {
     const cur = sel.value;
@@ -1522,6 +2153,7 @@ $('tabs').addEventListener('click', (e) => {
   if (!t) return;
   document.querySelectorAll('#tabs [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'pane-' + t));
+  if (t === 'blocks') { paint($('palette')); paint($('script')); }
 });
 $('props-min').addEventListener('click', () => $('props').classList.toggle('min'));
 $('reset-rt').addEventListener('click', () => {
@@ -1543,39 +2175,45 @@ $('reset-rt').addEventListener('click', () => {
     const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   });
-  bindRz('rz1', (e, r) => set('--dw', clamp(Math.round(e.clientX - r.left), 300, Math.max(300, r.width - 520))));
+  bindRz('rz1', (e, r) => set('--dw', clamp(Math.round(e.clientX - r.left), 440, Math.max(440, r.width - 520))));
   bindRz('rz2', (e, r) => set('--lw', clamp(Math.round(r.right - e.clientX), 170, 420)));
-  new ResizeObserver(() => { if (state.zoomMode === 'fit') applyZoom(); }).observe($('center'));
+  let roRaf = 0; new ResizeObserver(() => { cancelAnimationFrame(roRaf); roRaf = requestAnimationFrame(() => { if (state.zoomMode === 'fit') applyZoom(); }); }).observe($('center'));
 })();
 buildPalette();
 
 /* ── Animation + Costumes ───────────────────────────────────────────────────────── */
 function hasAnimatedText() {
-  return state.widgets.some((w) => w && w.type === 'text' && w.visible && w.scroll && (w.label || ''));
+  return state.widgets.some((w) => {
+    if (!w || w.type !== 'text') return false;
+    const r = state.rt[w.id] || {};
+    const visible = ('visible' in r) ? r.visible : w.visible;
+    const scroll = ('scroll' in r) ? r.scroll : w.scroll;
+    const label = ('label' in r) ? r.label : w.label;
+    return !!visible && !!scroll && !!label;
+  });
 }
 function applyAnimFps() {
-  // For scrolling text keep a reasonable live rate (avoids lag/spam)
+  // Scrolling text needs a higher device frame rate to look smooth, but
+  // never flood MQTT: cap it and let the user's slider scale it.
   const base = Math.max(1, Number(state.fps) || 8);
-  state.animFps = hasAnimatedText() ? Math.min(12, Math.max(6, base)) : base;
+  state.animFps = hasAnimatedText() ? Math.min(20, Math.max(12, Math.round(base * 2.5))) : base;
 }
 function syncAnim() {
   applyAnimFps();
-  const need = hasAnimatedText() && state.live;
-  if (need && !state.animTimer) {
-    const tick = () => {
-      state.animTimer = 0;
-      if (!hasAnimatedText() || !state.live) { draw(); return; }
-      // draw locally; sendFrame() is rate-limited by scheduleSend() logic below
-      draw();
-      scheduleSend(true);
-      const ms = Math.round(1000 / Math.max(1, state.animFps || 10));
-      state.animTimer = setTimeout(tick, ms);
-    };
-    tick();
-  } else if (!need && state.animTimer) {
-    clearTimeout(state.animTimer);
+  const need = hasAnimatedText();
+  if (!need) {
+    if (state.animTimer) cancelAnimationFrame(state.animTimer);
     state.animTimer = 0;
+    return;
   }
+  if (state.animTimer) return;
+  const tick = () => {
+    draw();
+    if (state.live) scheduleSend(true);
+    // local preview is smooth via requestAnimationFrame (~60fps) while MQTT send stays rate limited
+    state.animTimer = requestAnimationFrame(tick);
+  };
+  state.animTimer = requestAnimationFrame(tick);
 }
 
 function snapshotCostumes() {
@@ -1697,6 +2335,8 @@ function loadScene() {
 }
 
 function applyDisplay() {
+  state.needsFull = true;
+  state.nativeKey = '';
   const size = displaySize(state.display);
   state.w = size.w;
   state.h = size.h;
@@ -1805,6 +2445,8 @@ async function connect() {
 
   client.on('connect', () => {
     state.connectedId = state.deviceId;
+    state.needsFull = true;   // the device may still show an older frame
+    state.nativeKey = '';     // reconnect: resend the native scroll scene
     setStatus('wait', 'Waiting for device…');
     client.subscribe('oled/' + state.deviceId + '/status', { qos: 0 });
     client.publish('oled/' + state.deviceId + '/cmd', JSON.stringify({ t: 'ping' }), { qos: 0 });
@@ -1820,6 +2462,13 @@ async function connect() {
     if (Object.prototype.hasOwnProperty.call(data, 'online')) {
       if (data.online) {
         state.online = true;
+        // Only an actual boot / Wi-Fi recovery clears the device screen.
+        // Periodic "image" status messages must not trigger extra full frames.
+        if (data.event === 'boot' || data.event === 'wifi-back') {
+          state.needsFull = true;
+          state.nativeKey = '';
+          if (state.live) scheduleSend(true);
+        }
         const size = data.w && data.h ? ' · ' + data.w + '×' + data.h : '';
         setStatus('on', 'Device online' + (data.ip ? ' · ' + data.ip : '') + size);
       } else {
@@ -2079,12 +2728,14 @@ $('clear-btn').addEventListener('click', () => {
   markChanged();
   renderWidgetList();
   publishCommand({ t: 'clear' });
+  state.needsFull = true;
+  state.nativeKey = '';
   log('Screen cleared. Widgets are hidden — use the eye icon or a "Restore scene" step.');
 });
 $('save-btn').addEventListener('click', () => saveScene());
 $('live').addEventListener('change', (event) => {
   state.live = event.target.checked;
-  if (state.live) scheduleSend();
+  if (state.live) { state.needsFull = true; state.nativeKey = ''; scheduleSend(); }
 });
 $('grid').addEventListener('change', (event) => {
   state.grid = event.target.checked;
@@ -2094,6 +2745,8 @@ $('grid').addEventListener('change', (event) => {
 $('fps').addEventListener('input', (event) => {
   state.fps = Number(event.target.value) || 8;
   $('fps-val').textContent = state.fps;
+  applyAnimFps();
+  syncAnim();
 });
 $('brightness').addEventListener('input', (event) => setBrightness(event.target.value));
 $('display-model').addEventListener('change', (event) => {
@@ -2105,6 +2758,9 @@ $('display-model').addEventListener('change', (event) => {
 $('device-id').addEventListener('change', (event) => {
   state.deviceId = event.target.value.trim().toLowerCase() || newDeviceId();
   event.target.value = state.deviceId;
+  state.devBitmap = null;
+  state.nativeKey = '';
+  state.needsFull = true;
   saveSettings();
   loadScene();
   renderScenarios();
