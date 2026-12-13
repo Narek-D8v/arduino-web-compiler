@@ -56,7 +56,7 @@
 #define DEVICE_ID "unset"
 #endif
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.0.1"
 
 #if OLED_KIND == 1
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
@@ -178,7 +178,14 @@ static void paintScroll(bool full) {
   setFont(scrollFontSize);
   int ascent = oled.getAscent();
   int descent = oled.getDescent();
-  int baseline = scrollRectY + (scrollRectH - (ascent - descent)) / 2 + ascent;
+  if (descent < 0) descent = -descent;   // u8g2 stores the descent as negative
+  int textHeight = ascent + descent;
+  // Centre the line only when its whole glyph box fits the rectangle. Text
+  // taller than the rectangle is pinned to the top edge, so the top of the
+  // letters is never cut off by the clip window.
+  int top = scrollRectY;
+  if (textHeight < scrollRectH) top += (scrollRectH - textHeight) / 2;
+  int baseline = top + ascent;
   oled.setClipWindow(scrollRectX, scrollRectY,
                      scrollRectX + scrollRectW - 1, scrollRectY + scrollRectH - 1);
   oled.drawUTF8(xPos, baseline, scrollText);
