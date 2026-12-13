@@ -1,0 +1,10 @@
+{
+  "name": "OLED Control",
+  "version": "oled-1797150489155-td8pq5",
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [{"path":"https://raw.githubusercontent.com/Narek-D8v/arduino-web-compiler/oled-builds/oled/firmware.bin?v=oled-1797150489155-td8pq5","offset":0}]
+    }
+  ]
+}
