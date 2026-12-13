@@ -699,7 +699,10 @@ function drawWidget(c, w0, backgroundId) {
   }
   // A native-scroll background keeps the widget's rectangle (and its black
   // backing) but not its glyphs — the board draws those itself.
-  if (backgroundId && w.id === backgroundId) d.label = '';
+  const blank = Array.isArray(backgroundId)
+    ? backgroundId.indexOf(w.id) >= 0
+    : (backgroundId && w.id === backgroundId);
+  if (blank) d.label = '';
   if (w.type === 'text' && d.size >= 2) { c.font = fontFor(2); if (c.measureText(d.label).width > w.w - 2) d.size = 1; }
   c.save(); c.beginPath(); c.rect(w.x, w.y, Math.max(1, w.w), Math.max(1, w.h)); c.clip();
   drawWidgetRaw(c, d);
@@ -908,50 +911,54 @@ function hashBytes(bytes) {
   for (let i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36);
 }
+const MAX_NATIVE_LINES = 4;
 function nativeScrollSpec() {
-  const found = [];
+  const lines = [];
+  const bgIds = [];
   for (const w0 of state.widgets) {
     if (!w0 || w0.type !== 'text') continue;
     const w = state.rt[w0.id] ? Object.assign({}, w0, state.rt[w0.id]) : w0;
     if (!w.visible || !w.scroll || !w.label) continue;
     if (w.invert) return null;   // inverse video needs the full raster path
-    found.push(w);
-    if (found.length > 1) return null;
+    if (lines.length >= MAX_NATIVE_LINES) return null;
+    const label = fmt(w.label);
+    if (!label) continue;
+    // The board always paints the scrolling lines on top. If a later widget
+    // overlaps one of them, the preview order would differ, so keep the
+    // raster path in that case.
+    const index = state.widgets.findIndex((item) => item.id === w.id);
+    let blocked = false;
+    for (let i = index + 1; i < state.widgets.length && !blocked; i++) {
+      const o0 = state.widgets[i];
+      const o = state.rt[o0.id] ? Object.assign({}, o0, state.rt[o0.id]) : o0;
+      if (o.visible === false) continue;
+      if (w.x < o.x + o.w && w.x + w.w > o.x && w.y < o.y + o.h && w.y + w.h > o.y) blocked = true;
+    }
+    if (blocked) return null;
+    let size = w.size >= 2 ? 2 : 1;
+    try {
+      // Measure with the same 16 px font the preview uses, otherwise the 13 px
+      // fontFor(2) says "it fits" when the 20 px glyphs do not.
+      measureCtx.font = textFont(size);
+      if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
+    } catch (error) {}
+    // The board draws this line with its own bitmap font (12 or 20 px high).
+    // A much shorter rectangle cuts the glyphs, so use the raster path then.
+    // The default text widget is h:18 at size:2, and asking for 20 px sent the
+    // whole default scene down the slow raster path.
+    if (Math.round(w.h) < (size === 2 ? 18 : 12)) return null;
+    lines.push({
+      text: label,
+      x: Math.round(w.x), y: Math.round(w.y),
+      w: Math.max(1, Math.round(w.w)), h: Math.max(1, Math.round(w.h)),
+      size,
+      speed: Math.max(5, Number(w.scrollSpeed) || 30),
+      dir: w.scrollDir === 'right' ? 'right' : 'left'
+    });
+    bgIds.push(w.id);
   }
-  if (found.length !== 1) return null;
-  const w = found[0];
-  const label = fmt(w.label);
-  if (!label) return null;
-  // The board always paints the scrolling line on top. If a later widget
-  // overlaps it, the preview order would differ, so keep the raster path.
-  const index = state.widgets.findIndex((item) => item.id === w.id);
-  for (let i = index + 1; i < state.widgets.length; i++) {
-    const o0 = state.widgets[i];
-    const o = state.rt[o0.id] ? Object.assign({}, o0, state.rt[o0.id]) : o0;
-    if (o.visible === false) continue;
-    if (w.x < o.x + o.w && w.x + w.w > o.x && w.y < o.y + o.h && w.y + w.h > o.y) return null;
-  }
-  let size = w.size >= 2 ? 2 : 1;
-  try {
-    // Measure with the same 16 px font the preview uses, otherwise the 13 px
-    // fontFor(2) says "it fits" when the 20 px glyphs do not.
-    measureCtx.font = textFont(size);
-    if (size === 2 && measureCtx.measureText(label).width > w.w - 2) size = 1;
-  } catch (error) {}
-  // The board draws this line with its own bitmap font (12 or 20 px high).
-  // A much shorter rectangle cuts the glyphs, so use the raster path then.
-  // The default text widget is h:18 at size:2, and asking for 20 px sent the
-  // whole default scene down the slow raster path.
-  if (Math.round(w.h) < (size === 2 ? 18 : 12)) return null;
-  return {
-    id: w.id,
-    text: label,
-    x: Math.round(w.x), y: Math.round(w.y),
-    w: Math.max(1, Math.round(w.w)), h: Math.max(1, Math.round(w.h)),
-    size,
-    speed: Math.max(5, Number(w.scrollSpeed) || 30),
-    dir: w.scrollDir === 'right' ? 'right' : 'left'
-  };
+  if (!lines.length) return null;
+  return { lines, bgIds, id: bgIds[0], text: lines[0].text };
 }
 function sendFrame(force) {
   state.sendTimer = 0;
@@ -971,18 +978,22 @@ function sendFrame(force) {
   }
   const nat = nativeScrollSpec();
   if (nat) {
-    const bg = rasterize(nat.id);
-    const key = [state.deviceId, nat.text, nat.x, nat.y, nat.w, nat.h, nat.size,
-                 nat.speed, nat.dir, bg.w, bg.h, hashBytes(bg.bytes)].join('|');
+    const bg = rasterize(nat.bgIds);
+    const key = [state.deviceId, JSON.stringify(nat.lines),
+                 bg.w, bg.h, hashBytes(bg.bytes)].join('|');
     if (key === state.nativeKey && !force) {
       // The board is already scrolling this scene on its own.
       state.lastSent = now;
       $('send-state').textContent = 'native scroll ' + new Date(state.lastSent).toLocaleTimeString();
       return;
     }
+    const first = nat.lines[0];
     const ok = publishCommand({
-      t: 'scroll', text: nat.text, x: nat.x, y: nat.y, w: nat.w, h: nat.h,
-      size: nat.size, speed: nat.speed, dir: nat.dir, bg: base64(bg.bytes)
+      t: 'scroll', lines: nat.lines,
+      // Legacy single-line fields: older firmware still shows the first line.
+      text: first.text, x: first.x, y: first.y, w: first.w, h: first.h,
+      size: first.size, speed: first.speed, dir: first.dir,
+      bg: base64(bg.bytes)
     }, { qos: 1 });   // one message, so make the delivery reliable
     state.lastSent = Date.now();
     if (ok) {
