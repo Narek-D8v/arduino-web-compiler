@@ -58,12 +58,16 @@
 #define DEVICE_ID "unset"
 #endif
 
-// Set to 0 if oled.updateDisplayArea() is unstable on your panel.
+// Partial updates only rewrite the band that holds the text. They are cheaper
+// but some panels (SH1106 in particular) keep ghost pixels at the edges and
+// over I2C errors, which looks like trails behind the moving text. Full frames
+// take about 25 ms at 400 kHz, still fast enough for a smooth marquee, so they
+// are the default. Set USE_PARTIAL_UPDATE to 1 to save I2C traffic.
 #ifndef USE_PARTIAL_UPDATE
-#define USE_PARTIAL_UPDATE 1
+#define USE_PARTIAL_UPDATE 0
 #endif
 
-#define FW_VERSION "1.0.2"
+#define FW_VERSION "1.0.4"
 
 #if OLED_KIND == 1
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
@@ -89,7 +93,6 @@ bool imageReady = false;   // internal buffer holds a complete frame
 
 // ── native scroll state (shared by MODE_TEXT and MODE_SCROLL) ─────────────
 static uint8_t bgBuf[(OLED_W / 8) * OLED_H];
-int scrollRectX = 0, scrollRectY = 0, scrollRectW = OLED_W, scrollRectH = OLED_H;
 int8_t scrollDir = -1;          // -1 = left, +1 = right
 uint16_t scrollSpeed = 30;      // pixels per second, both modes
 unsigned long scrollStartAt = 0;
@@ -99,6 +102,30 @@ char scrollText[200] = "";
 uint8_t scrollFontSize = 1;
 int scrollWidth = 0;
 int scrollX = 0x7FFFFFFF;       // last painted position, for change detection
+
+// MODE_SCROLL keeps up to four independent marquee lines. The board animates
+// all of them locally from one clock, so the site sends only one message and
+// the motion stays smooth even while MQTT is busy.
+#define MAX_SCROLL_LINES 4
+struct ScrollLine {
+  char text[120];
+  int x, y, w, h;
+  int width;                    // text width in pixels
+  int xNow;                     // last painted position
+  uint16_t speed;               // pixels per second
+  int8_t dir;
+  uint8_t size;
+};
+static ScrollLine lines[MAX_SCROLL_LINES];
+static uint8_t lineCount = 0;
+static char lineSignature[201] = "";
+
+static void lineSigAdd(const char *part) {
+  size_t used = strlen(lineSignature);
+  size_t room = sizeof(lineSignature) - used - 1;
+  if (!room) return;
+  strncat(lineSignature, part, room);
+}
 
 // ── bookkeeping ───────────────────────────────────────────────────────────
 unsigned long lastStatusAt = 0;
@@ -197,34 +224,48 @@ static bool publishStatus(const char *event) {
 // Position of the scrolling line, computed from wall-clock time so a skipped
 // loop iteration never slows the animation down. 64-bit multiply avoids
 // overflow after ~6 h at 200 px/s.
+static int computeLineX(const ScrollLine &ln, unsigned long now) {
+  if (ln.width <= 0) return 0;
+  long leftEdge = ln.x;
+  long rightEdge = ln.x + ln.w;
+  long gap = 16;
+  long span = (long)ln.w + ln.width + gap;
+  if (span <= 0) span = 1;
+  uint64_t elapsed = (uint64_t)(now - scrollStartAt);
+  long dist = (long)((elapsed * (uint64_t)ln.speed / 1000ULL) % (uint64_t)span);
+  if (ln.dir < 0) return (int)(rightEdge - dist);
+  return (int)(leftEdge - ln.width + dist);
+}
+
+// Position of the full-screen marquee (`text` command): it crosses the whole
+// panel, so there is no rectangle and no gap.
 static int computeScrollX(unsigned long now) {
   if (scrollWidth <= 0) return 0;
-  long containerW, leftEdge, rightEdge, gap;
-  if (mode == MODE_SCROLL) {
-    containerW = scrollRectW;
-    leftEdge = scrollRectX;
-    rightEdge = scrollRectX + scrollRectW;
-    gap = 16;
-  } else {
-    containerW = OLED_W;
-    leftEdge = 0;
-    rightEdge = OLED_W;
-    gap = 0;
-  }
-  long span = containerW + scrollWidth + gap;
+  long span = (long)OLED_W + scrollWidth;
   if (span <= 0) span = 1;
   uint64_t elapsed = (uint64_t)(now - scrollStartAt);
   long dist = (long)((elapsed * (uint64_t)scrollSpeed / 1000ULL) % (uint64_t)span);
   if (scrollDir < 0) {
-    return (int)(rightEdge - dist);
+    return (int)(OLED_W - dist);
   }
-  return (int)(leftEdge - scrollWidth + dist);
+  return (int)(-scrollWidth + dist);
 }
 
-// Draw the scrolling line, either as a full-screen repaint or as a partial
-// update of just the text band. `full` is honoured only in MODE_SCROLL;
-// MODE_TEXT always repaints the whole panel because the text crosses it.
-static void paintScroll(bool full) {
+// Baseline that keeps the glyphs inside the line rectangle.
+static int lineBaseline(const ScrollLine &ln) {
+  setFont(ln.size);
+  int ascent = oled.getAscent();
+  int descent = oled.getDescent();
+  if (descent < 0) descent = -descent;
+  int textHeight = ascent + descent;
+  int top = ln.y;
+  if (textHeight < ln.h) top += (ln.h - textHeight) / 2;
+  return top + ascent;
+}
+
+// Full-screen marquee (the `text` command): the line crosses the whole panel,
+// so the whole panel is repainted every step.
+static void paintText() {
   if (scrollWidth <= 0) return;
   scrollX = computeScrollX(millis());
 
@@ -233,37 +274,45 @@ static void paintScroll(bool full) {
   int descent = oled.getDescent();
   if (descent < 0) descent = -descent;
   int textHeight = ascent + descent;
+  int top = (OLED_H - textHeight) / 2;
+  if (top < 0) top = 0;
 
-  if (mode == MODE_TEXT) {
-    int top = (OLED_H - textHeight) / 2;
-    if (top < 0) top = 0;
-    int baseline = top + ascent;
-    oled.clearBuffer();
-    oled.drawUTF8(scrollX, baseline, scrollText);
-    oled.sendBuffer();
-    return;
-  }
+  oled.clearBuffer();
+  oled.drawUTF8(scrollX, top + ascent, scrollText);
+  oled.sendBuffer();
+}
+
+// Draw the background plus every scrolling line. `full` means "send all
+// pages"; otherwise only the band that holds the lines is updated.
+static void paintScroll(bool full) {
+  if (!lineCount) return;
+  unsigned long now = millis();
 
   oled.clearBuffer();
   oled.drawXBM(0, 0, OLED_W, OLED_H, bgBuf);
-  int top = scrollRectY;
-  if (textHeight < scrollRectH) top += (scrollRectH - textHeight) / 2;
-  int baseline = top + ascent;
-  oled.setClipWindow(scrollRectX, scrollRectY,
-                     scrollRectX + scrollRectW - 1, scrollRectY + scrollRectH - 1);
-  oled.drawUTF8(scrollX, baseline, scrollText);
-  oled.setMaxClipWindow();
+
+  int minY = OLED_H, maxY = -1;
+  for (uint8_t i = 0; i < lineCount; i++) {
+    ScrollLine &ln = lines[i];
+    if (ln.width <= 0) continue;
+    ln.xNow = computeLineX(ln, now);
+    int baseline = lineBaseline(ln);
+    oled.setClipWindow(ln.x, ln.y, ln.x + ln.w - 1, ln.y + ln.h - 1);
+    oled.drawUTF8(ln.xNow, baseline, ln.text);
+    oled.setMaxClipWindow();
+    if (ln.y < minY) minY = ln.y;
+    if (ln.y + ln.h - 1 > maxY) maxY = ln.y + ln.h - 1;
+  }
 
   if (full) {
     oled.sendBuffer();
     return;
   }
 #if USE_PARTIAL_UPDATE
-  uint8_t tx = (uint8_t)(scrollRectX / 8);
-  uint8_t ty = (uint8_t)(scrollRectY / 8);
-  uint8_t tw = (uint8_t)(((scrollRectX + scrollRectW + 7) / 8) - tx);
-  uint8_t th = (uint8_t)(((scrollRectY + scrollRectH + 7) / 8) - ty);
-  oled.updateDisplayArea(tx, ty, tw, th);
+  if (maxY < minY) return;
+  uint8_t ty = (uint8_t)(minY / 8);
+  uint8_t th = (uint8_t)(((maxY + 1 + 7) / 8) - ty);
+  oled.updateDisplayArea(0, ty, (uint8_t)(OLED_W / 8), th);
 #else
   oled.sendBuffer();
 #endif
@@ -304,20 +353,46 @@ static void applyText(JsonDocument &doc) {
 
   scrollStartAt = millis();
   lastScrollAt = millis();
-  paintScroll(true);   // immediate first paint
+  paintText();   // immediate first paint
+}
+
+// Read one line object (or the legacy top-level fields) into lines[index].
+static bool readLine(JsonVariant src, ScrollLine &ln) {
+  const char *text = src["text"] | "";
+  size_t len = strlen(text);
+  if (!len) return false;
+  if (len >= sizeof(ln.text)) len = sizeof(ln.text) - 1;
+  memcpy(ln.text, text, len);
+  ln.text[len] = 0;
+
+  ln.x = src["x"] | 0;
+  ln.y = src["y"] | 0;
+  ln.w = src["w"] | (int)OLED_W;
+  ln.h = src["h"] | (int)OLED_H;
+  if (ln.x < 0) ln.x = 0;
+  if (ln.y < 0) ln.y = 0;
+  if (ln.x >= OLED_W) ln.x = OLED_W - 1;
+  if (ln.y >= OLED_H) ln.y = OLED_H - 1;
+  if (ln.w < 1) ln.w = 1;
+  if (ln.h < 1) ln.h = 1;
+  if (ln.x + ln.w > OLED_W) ln.w = OLED_W - ln.x;
+  if (ln.y + ln.h > OLED_H) ln.h = OLED_H - ln.y;
+
+  int size = src["size"] | 1;
+  ln.size = (size >= 2) ? 2 : 1;
+
+  int speed = src["speed"] | 30;
+  if (speed < 5) speed = 5;
+  if (speed > 200) speed = 200;
+  ln.speed = (uint16_t)speed;
+
+  const char *dir = src["dir"] | "left";
+  ln.dir = (!strcmp(dir, "right")) ? 1 : -1;
+  ln.xNow = 0x7FFFFFFF;
+  return true;
 }
 
 static void applyScroll(JsonDocument &doc) {
-  const char *text = doc["text"] | "";
-  size_t len = strlen(text);
-  if (len >= sizeof(scrollText)) len = sizeof(scrollText) - 1;
-  memcpy(scrollText, text, len);
-  scrollText[len] = 0;
-  if (!len) {
-    drawIdleScreen("OLED Control", "Text cleared");
-    return;
-  }
-
   const char *bg = doc["bg"] | "";
   size_t written = base64Decode(bg, bgBuf, sizeof(bgBuf));
   if (written < sizeof(bgBuf)) {
@@ -325,36 +400,50 @@ static void applyScroll(JsonDocument &doc) {
     return;
   }
 
-  scrollFontSize = doc["size"] | 1;
-  if (scrollFontSize > 2) scrollFontSize = 2;
+  uint8_t count = 0;
+  JsonArray arr = doc["lines"];
+  if (!arr.isNull()) {
+    for (JsonObject item : arr) {
+      if (count >= MAX_SCROLL_LINES) break;
+      if (readLine(item, lines[count])) count++;
+    }
+  } else if (readLine(doc.as<JsonVariant>(), lines[0])) {
+    count = 1;
+  }
 
-  int speed = doc["speed"] | 30;
-  if (speed < 5) speed = 5;
-  if (speed > 200) speed = 200;
-  scrollSpeed = (uint16_t)speed;
+  if (!count) {
+    lineCount = 0;
+    lineSignature[0] = 0;
+    drawIdleScreen("OLED Control", "Text cleared");
+    return;
+  }
 
-  const char *dir = doc["dir"] | "left";
-  scrollDir = (!strcmp(dir, "right")) ? 1 : -1;
+  // Motion signature: when only the background changed (a clock, an icon, a
+  // blinking dot), keep the current scroll phase so the text does not jump
+  // back to the start on every update.
+  char previous[sizeof(lineSignature)];
+  memcpy(previous, lineSignature, sizeof(previous));
 
-  scrollRectX = doc["x"] | 0;
-  scrollRectY = doc["y"] | 0;
-  scrollRectW = doc["w"] | OLED_W;
-  scrollRectH = doc["h"] | OLED_H;
-  if (scrollRectX < 0) scrollRectX = 0;
-  if (scrollRectY < 0) scrollRectY = 0;
-  if (scrollRectX >= OLED_W) scrollRectX = OLED_W - 1;
-  if (scrollRectY >= OLED_H) scrollRectY = OLED_H - 1;
-  if (scrollRectW < 1) scrollRectW = 1;
-  if (scrollRectH < 1) scrollRectH = 1;
-  if (scrollRectX + scrollRectW > OLED_W) scrollRectW = OLED_W - scrollRectX;
-  if (scrollRectY + scrollRectH > OLED_H) scrollRectH = OLED_H - scrollRectY;
+  lineSignature[0] = 0;
+  char part[52];
+  for (uint8_t i = 0; i < count; i++) {
+    snprintf(part, sizeof(part), "%u:%d,%d,%d,%d,%u,%d,%.12s;", i,
+             lines[i].x, lines[i].y, lines[i].w, lines[i].h,
+             (unsigned)lines[i].speed, (int)lines[i].dir, lines[i].text);
+    lineSigAdd(part);
+  }
+  bool sameRun = (strcmp(previous, lineSignature) == 0);
 
   mode = MODE_SCROLL;
   imageReady = false;
+  lineCount = count;
 
-  setFont(scrollFontSize);
-  scrollWidth = oled.getUTF8Width(scrollText);
-  scrollStartAt = millis();
+  for (uint8_t i = 0; i < count; i++) {
+    setFont(lines[i].size);
+    lines[i].width = oled.getUTF8Width(lines[i].text);
+  }
+
+  if (!sameRun) scrollStartAt = millis();
   lastScrollAt = millis();
   paintScroll(true);   // full repaint: background is now authoritative
 }
@@ -534,10 +623,23 @@ static void drawFrame() {
   if (mode != MODE_TEXT && mode != MODE_SCROLL) return;
   unsigned long now = millis();
   if (now - lastScrollAt < 20) return;   // cap at ~50 fps
-  int xPos = computeScrollX(now);
-  if (xPos == scrollX) return;           // same pixel, nothing to send
+
+  if (mode == MODE_TEXT) {
+    int xPos = computeScrollX(now);
+    if (xPos == scrollX) return;         // same pixel, nothing to send
+    lastScrollAt = now;
+    paintText();
+    return;
+  }
+
+  bool moved = false;
+  for (uint8_t i = 0; i < lineCount; i++) {
+    if (lines[i].width <= 0) continue;
+    if (computeLineX(lines[i], now) != lines[i].xNow) { moved = true; break; }
+  }
+  if (!moved) return;
   lastScrollAt = now;
-  paintScroll(mode == MODE_TEXT);
+  paintScroll(false);
 }
 
 // ── setup / loop ───────────────────────────────────────────────────────────
