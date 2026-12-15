@@ -7,6 +7,7 @@ const MAX_CODE_BYTES = 1000000;
 const MAX_FILE_BYTES = 1000000;
 const MAX_FILES = 40;
 const MAX_PENDING_REQUESTS = 200;
+const KEEP_PENDING_REQUESTS = 10;
 
 function setCors(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -76,6 +77,87 @@ async function githubJson(url, options) {
     error.status = response.status;
     error.details = details;
     throw error;
+}
+
+function pendingTime(name) {
+    const match = /^build-(\d+)-/.exec(name);
+    return match ? Number(match[1]) : 0;
+}
+
+async function prunePendingRequests(headers) {
+    const apiBase = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
+    const refPath = `git/ref/heads/${encodeURIComponent(REPO_BRANCH)}`;
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const refResponse = await githubJson(`${apiBase}/${refPath}`, { headers });
+        const ref = await refResponse.json();
+        const commitSha = ref.object && ref.object.sha;
+        if (!commitSha) return false;
+
+        const commitResponse = await githubJson(`${apiBase}/git/commits/${commitSha}`, { headers });
+        const commit = await commitResponse.json();
+        const treeSha = commit.tree && commit.tree.sha;
+        if (!treeSha) return false;
+
+        const treeResponse = await githubJson(`${apiBase}/git/trees/${treeSha}?recursive=1`, { headers });
+        const tree = await treeResponse.json();
+        const prefix = '.compile-requests/';
+        const pending = (tree.tree || [])
+            .filter(entry => entry.type === 'blob' && entry.path.startsWith(prefix) && /\.json$/i.test(entry.path))
+            .map(entry => ({
+                path: entry.path,
+                name: entry.path.slice(prefix.length),
+                time: pendingTime(entry.path.slice(prefix.length))
+            }));
+
+        if (pending.length <= KEEP_PENDING_REQUESTS) return false;
+
+        pending.sort((a, b) => b.time - a.time || b.name.localeCompare(a.name));
+        const toDelete = pending.slice(KEEP_PENDING_REQUESTS);
+
+        const newTreeResponse = await githubJson(`${apiBase}/git/trees`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                base_tree: treeSha,
+                tree: toDelete.map(item => ({
+                    path: item.path,
+                    mode: '100644',
+                    type: 'blob',
+                    sha: null
+                }))
+            })
+        });
+        const newTree = await newTreeResponse.json();
+
+        const newCommitResponse = await githubJson(`${apiBase}/git/commits`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                message: `Cleanup compile requests (kept newest ${KEEP_PENDING_REQUESTS})`,
+                tree: newTree.sha,
+                parents: [commitSha]
+            })
+        });
+        const newCommit = await newCommitResponse.json();
+
+        const updateResponse = await fetch(`${apiBase}/git/refs/heads/${encodeURIComponent(REPO_BRANCH)}`, {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ sha: newCommit.sha, force: false })
+        });
+
+        if (updateResponse.ok) return true;
+        if (updateResponse.status !== 422) {
+            const details = await updateResponse.text();
+            const error = new Error(`GitHub API error: ${updateResponse.status}`);
+            error.status = updateResponse.status;
+            error.details = details;
+            throw error;
+        }
+    }
+
+    return false;
 }
 
 module.exports = async (req, res) => {
@@ -172,10 +254,18 @@ module.exports = async (req, res) => {
         if (pendingResponse.status === 200) {
             const pending = await pendingResponse.json();
             if (Array.isArray(pending) && pending.length >= MAX_PENDING_REQUESTS) {
-                return res.status(429).json({
-                    success: false,
-                    error: 'Too many pending builds. Please try again in a few minutes.'
-                });
+                let pruned = false;
+                try {
+                    pruned = await prunePendingRequests(headers);
+                } catch (cleanupError) {
+                    console.error('Pending requests cleanup failed:', cleanupError);
+                }
+                if (!pruned) {
+                    return res.status(429).json({
+                        success: false,
+                        error: 'Too many pending builds. Please try again in a few minutes.'
+                    });
+                }
             }
         }
 
