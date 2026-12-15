@@ -1,1 +1,0 @@
-{"code":"void setup() {\n  for (int pin = 2; pin <= 13; pin++) pinMode(pin, OUTPUT);\n}\n\nvoid loop() {\n  for (int group = 0; group < 3; group++) {\n    for (int pin = 2; pin <= 13; pin++) {\n      digitalWrite(pin, (pin - 2) / 4 == group ? HIGH : LOW);\n    }\n    delay(500);\n  }\n}","files":[],"features":{"smartWifi":false}}
