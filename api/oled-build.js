@@ -1,3 +1,5 @@
+const { setCors, isSameOrigin, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const OLED_BRANCH = process.env.OLED_BRANCH || 'oled-builds';
@@ -9,18 +11,12 @@ const ALLOWED_DISPLAYS = {
     'sh1106-128x64': { w: 128, h: 64, kind: 1, label: 'SH1106 128x64' }
 };
 
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-}
-
 function cleanText(value, limit) {
     return String(value ?? '').replace(/\0/g, '').slice(0, limit);
 }
 
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'POST,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
@@ -30,6 +26,12 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).json({ success: false, error: 'Method not allowed. Use POST.' });
     }
+
+    if (!isSameOrigin(req)) {
+        return res.status(403).json({ success: false, error: 'Request origin is not allowed' });
+    }
+
+    if (!rateLimit(req, res, { name: 'oled-build', windowMs: 10 * 60 * 1000, max: 10 })) return;
 
     try {
         const body = req.body || {};
@@ -84,7 +86,7 @@ module.exports = async (req, res) => {
                         secrets: {
                             DEVICE_ID: deviceId,
                             MQTT_HOST: cleanText(body.mqttHost, 96).trim() || 'broker.emqx.io',
-                            MQTT_PORT: Number(body.mqttPort) || 8883,
+                            MQTT_PORT: Math.min(65535, Math.max(1, Math.round(Number(body.mqttPort) || 8883))),
                             OLED_W: displayInfo.w,
                             OLED_H: displayInfo.h,
                             OLED_KIND: displayInfo.kind,
@@ -105,7 +107,8 @@ module.exports = async (req, res) => {
         }
 
         const repo = `${REPO_OWNER}/${REPO_NAME}`;
-        const base = `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/oled`;
+        // Firmware is published per device, so two devices never overwrite each other.
+        const base = `https://raw.githubusercontent.com/${repo}/${OLED_BRANCH}/oled/${deviceId}`;
         return res.status(200).json({
             success: true,
             request_id: requestId,

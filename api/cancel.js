@@ -1,19 +1,12 @@
 // Vercel Serverless Function for cancelling a GitHub Actions run.
 
+const { setCors, isSameOrigin, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
-    res.setHeader(
-        'Access-Control-Allow-Headers',
-        'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-    );
-}
-
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'POST,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
@@ -27,9 +20,16 @@ module.exports = async (req, res) => {
         });
     }
 
+    if (!isSameOrigin(req)) {
+        return res.status(403).json({ success: false, error: 'Request origin is not allowed' });
+    }
+
+    if (!rateLimit(req, res, { name: 'cancel', windowMs: 10 * 60 * 1000, max: 20 })) return;
+
     try {
         const { run_id } = req.body || {};
-        if (!run_id) {
+        const runId = String(run_id ?? '').trim();
+        if (!/^\d{1,20}$/.test(runId)) {
             return res.status(400).json({
                 success: false,
                 error: 'run_id is required'
@@ -45,7 +45,7 @@ module.exports = async (req, res) => {
         }
 
         const response = await fetch(
-            `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/actions/runs/${run_id}/cancel`,
+            `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/actions/runs/${runId}/cancel`,
             {
                 method: 'POST',
                 headers: {

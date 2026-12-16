@@ -1,17 +1,13 @@
 // Vercel Serverless Function for reading GitHub Actions build status.
 
+const { setCors, rateLimit } = require('../lib/security');
+
 const username = process.env.GITHUB_OWNER || 'Narek-D8v';
 const repo = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const defaultWorkflowFile = 'compile.yml';
 
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-}
-
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'GET,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
@@ -25,9 +21,11 @@ module.exports = async (req, res) => {
         });
     }
 
+    if (!rateLimit(req, res, { name: 'status', windowMs: 60 * 1000, max: 120 })) return;
+
     try {
         const requestId = String(req.query.request_id || '').trim();
-        if (!requestId) {
+        if (!requestId || requestId.length > 80 || !/^[a-zA-Z0-9_-]+$/.test(requestId)) {
             return res.status(400).json({
                 success: false,
                 error: 'request_id is required'

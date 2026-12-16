@@ -305,11 +305,6 @@ esp-web-install-button [slot=activate]:disabled{opacity:.45;filter:grayscale(.5)
 .toast .toast-close{float:right;margin-left:10px;background:none;border:none;color:inherit;font-size:16px;cursor:pointer;opacity:.6;line-height:1}
 .toast .toast-close:hover{opacity:1}
 
-/* Build progress bar */
-#build-progress-bar{position:absolute;bottom:0;left:0;height:2px;background:var(--green);transition:width .6s cubic-bezier(.16,1,.3,1);width:0;z-index:10;border-radius:0 1px 1px 0}
-#build-progress-bar.fail{background:var(--red)}
-#build-progress-bar.done{width:100%!important}
-
 /* ── Keyboard Shortcuts overlay ── */
 .shortcuts-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center}
 .shortcuts-overlay.open{display:flex}
@@ -3879,13 +3874,25 @@ function getSecrets(){
   };
 }
 
+// Secrets are kept only for the current tab (sessionStorage), never in
+// localStorage, so the Wi-Fi password does not stay on disk.
 function saveSecrets(){
-  localStorage.setItem('compileSecrets', JSON.stringify(getSecrets()));
+  try { sessionStorage.setItem('compileSecrets', JSON.stringify(getSecrets())); } catch(_){}
 }
 
 function loadSecrets(){
   try {
-    const saved = JSON.parse(localStorage.getItem('compileSecrets') || '{}');
+    let saved = JSON.parse(sessionStorage.getItem('compileSecrets') || 'null');
+    if (!saved) {
+      // Migrate and remove any old value stored in localStorage.
+      const legacy = JSON.parse(localStorage.getItem('compileSecrets') || 'null');
+      if (legacy && typeof legacy === 'object') {
+        saved = legacy;
+        sessionStorage.setItem('compileSecrets', JSON.stringify(legacy));
+      }
+      localStorage.removeItem('compileSecrets');
+    }
+    saved = saved || {};
     document.getElementById('secret-ssid').value = saved.WIFI_SSID || '';
     document.getElementById('secret-pass').value = saved.WIFI_PASS || '';
   } catch(_){}
@@ -4299,7 +4306,7 @@ async function pollBuildStatus(requestId){
         if (data.conclusion === 'success'){
           setStatus('✓ Build complete', 'ok');
           serialLog('Build complete — firmware URLs refreshed', 'sys');
-          refreshFlashUrls();
+          refreshFlashUrls(requestId);
         } else {
           setStatus('✗ Build ' + (data.conclusion || 'failed'), 'err');
           serialLog('Build failed — parsing logs for errors…', 'sys');
@@ -4438,11 +4445,14 @@ async function compile(){
   }
 }
 
-function refreshFlashUrls(){
+function refreshFlashUrls(requestId){
   const { board } = boardInfo();
   const t = Date.now();
-  latestHexUrl = `${BUILDS}/firmware.hex?t=${t}`;
-  latestManifestUrl = `${BUILDS}/manifest.json?t=${t}`;
+  // Use this request's own artifacts when known, so another build that
+  // finishes at the same time cannot replace the firmware.
+  const base = requestId ? `${BUILDS}/history/${encodeURIComponent(requestId)}` : BUILDS;
+  latestHexUrl = `${base}/firmware.hex?t=${t}`;
+  latestManifestUrl = `${base}/manifest.json?t=${t}`;
   if (isESP(board)){
     document.getElementById('esp-btn').setAttribute('manifest', latestManifestUrl);
   } else {
@@ -5010,6 +5020,60 @@ let _libIndex = null;          // массив { name, header, tag, sentence } �
 let _libFuse = null;
 let _libIndexLoading = false;  // флаг чтобы не качать дважды параллельно
 
+// Large index cache lives in IndexedDB: localStorage (about 5 MB) is too small.
+const LIB_INDEX_DB = 'awc-cache';
+const LIB_INDEX_STORE = 'lib-index';
+const LIB_INDEX_KEY = 'registry';
+const LIB_INDEX_TTL = 86400000;
+
+function libIndexDb(){
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+    const req = indexedDB.open(LIB_INDEX_DB, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(LIB_INDEX_STORE)) req.result.createObjectStore(LIB_INDEX_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function readLibIndexCache(){
+  try {
+    const db = await libIndexDb();
+    const value = await new Promise((resolve, reject) => {
+      const tx = db.transaction(LIB_INDEX_STORE, 'readonly');
+      const req = tx.objectStore(LIB_INDEX_STORE).get(LIB_INDEX_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    if (value && Date.now() - value.ts < LIB_INDEX_TTL && Array.isArray(value.data) && value.data.length > 100) {
+      return value.data;
+    }
+  } catch(_){}
+  return null;
+}
+
+async function writeLibIndexCache(data){
+  try {
+    const db = await libIndexDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(LIB_INDEX_STORE, 'readwrite');
+      tx.objectStore(LIB_INDEX_STORE).put({ ts: Date.now(), data }, LIB_INDEX_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch(_){}
+}
+
+async function readGzipText(response){
+  if (!('DecompressionStream' in window)) throw new Error('This browser cannot decompress gzip');
+  const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).text();
+}
+
 async function loadLibIndex(){
   if (_libIndex) return _libIndex;
   if (_libIndexLoading) {
@@ -5034,23 +5098,22 @@ async function loadLibIndex(){
 
   // Try to load the full Arduino registry in the background
   try {
-    const cached = localStorage.getItem('_libIndexCache');
-    if (cached) {
-      const { ts, data } = JSON.parse(cached);
-      if (Date.now() - ts < 86400000 && Array.isArray(data) && data.length > 100) {
-        _libIndex = data;
-        _libFuse = new Fuse(_libIndex, {
-          includeScore: true, threshold: 0.35,
-          keys: [
-            { name: 'name', weight: 0.6 },
-            { name: 'header', weight: 0.3 },
-            { name: 'sentence', weight: 0.1 }
-          ]
-        });
-        _libIndexLoading = false;
-        setStatus(`✓ ${data.length.toLocaleString()} libraries (cached)`);
-        return _libIndex;
-      }
+    // Remove the old, oversized localStorage copy from earlier versions.
+    try { localStorage.removeItem('_libIndexCache'); } catch(_){}
+    const cachedData = await readLibIndexCache();
+    if (cachedData) {
+      _libIndex = cachedData;
+      _libFuse = new Fuse(_libIndex, {
+        includeScore: true, threshold: 0.35,
+        keys: [
+          { name: 'name', weight: 0.6 },
+          { name: 'header', weight: 0.3 },
+          { name: 'sentence', weight: 0.1 }
+        ]
+      });
+      _libIndexLoading = false;
+      setStatus(`✓ ${cachedData.length.toLocaleString()} libraries (cached)`);
+      return _libIndex;
     }
 
     setStatus('⏳ Loading library index…');
@@ -5067,14 +5130,12 @@ async function loadLibIndex(){
           const res = await fetch('/api/lib-index', { cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           setStatus('Loading index...');
-          text = await res.text();
+          text = await readGzipText(res);
         } catch (apiErr) {
           setStatus('Loading index directly...');
           const direct = await fetch('https://downloads.arduino.cc/libraries/library_index.json.gz', { cache: 'no-store' });
           if (!direct.ok) throw apiErr;
-          const ds = new DecompressionStream('gzip');
-          const decompressed = direct.body.pipeThrough(ds);
-          text = await new Response(decompressed).text();
+          text = await readGzipText(direct);
         }
 
         setStatus('⏳ Parsing…');
@@ -5105,7 +5166,7 @@ async function loadLibIndex(){
         }
         const index = Array.from(byName.values());
 
-        try { localStorage.setItem('_libIndexCache', JSON.stringify({ ts: Date.now(), data: index })); } catch(_){}
+        writeLibIndexCache(index);
 
         _libIndex = index;
         _libFuse = new Fuse(index, {

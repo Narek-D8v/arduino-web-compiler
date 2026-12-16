@@ -1,4 +1,5 @@
-const CACHE_NAME = 'arduino-cloud-ide-v3';
+// Bump this version after every deploy so users get the new files.
+const CACHE_NAME = 'arduino-cloud-ide-v4';
 const APP_SHELL = [
   '/',
   '/index.html',

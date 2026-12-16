@@ -1,3 +1,5 @@
+const { setCors, isSameOrigin, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const REPO_BRANCH = process.env.GITHUB_BRANCH || 'main';
@@ -7,16 +9,8 @@ const MAX_CODE_BYTES = 1000000;
 const MAX_FILE_BYTES = 1000000;
 const MAX_FILES = 40;
 const MAX_PENDING_REQUESTS = 200;
-const KEEP_PENDING_REQUESTS = 10;
-
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-    res.setHeader(
-        'Access-Control-Allow-Headers',
-        'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-    );
-}
+const KEEP_PENDING_REQUESTS = 50;
+const STALE_REQUEST_MS = 60 * 60 * 1000;
 
 function cleanFileName(name) {
     return String(name || '')
@@ -113,7 +107,12 @@ async function prunePendingRequests(headers) {
         if (pending.length <= KEEP_PENDING_REQUESTS) return false;
 
         pending.sort((a, b) => b.time - a.time || b.name.localeCompare(a.name));
-        const toDelete = pending.slice(KEEP_PENDING_REQUESTS);
+        const now = Date.now();
+        // Only remove old, stale requests above the keep limit. Fresh requests may still be queued.
+        const toDelete = pending
+            .slice(KEEP_PENDING_REQUESTS)
+            .filter(item => item.time > 0 && now - item.time > STALE_REQUEST_MS);
+        if (toDelete.length === 0) return false;
 
         const newTreeResponse = await githubJson(`${apiBase}/git/trees`, {
             method: 'POST',
@@ -161,7 +160,7 @@ async function prunePendingRequests(headers) {
 }
 
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'POST,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
@@ -174,6 +173,12 @@ module.exports = async (req, res) => {
             error: 'Method not allowed. Use POST.'
         });
     }
+
+    if (!isSameOrigin(req)) {
+        return res.status(403).json({ success: false, error: 'Request origin is not allowed' });
+    }
+
+    if (!rateLimit(req, res, { name: 'compile', windowMs: 10 * 60 * 1000, max: 10 })) return;
 
     try {
         const { code, files, secrets, board, fqbn, timestamp, features, smartWifi } = req.body || {};

@@ -1,27 +1,27 @@
 // Vercel Serverless Function for fetching GitHub Actions job logs.
 
+const { setCors, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
-    res.setHeader(
-        'Access-Control-Allow-Headers',
-        'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-    );
-}
-
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'GET,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
         return;
     }
 
-    const { job_id, run_id } = req.query;
-    if (!job_id && !run_id) {
+    if (req.method !== 'GET') {
+        return res.status(405).json({ success: false, error: 'Method not allowed. Use GET.' });
+    }
+
+    if (!rateLimit(req, res, { name: 'logs', windowMs: 60 * 1000, max: 60 })) return;
+
+    const job_id = String(req.query.job_id ?? '').trim();
+    const run_id = String(req.query.run_id ?? '').trim();
+    if ((!job_id && !run_id) || (job_id && !/^\d{1,20}$/.test(job_id)) || (run_id && !/^\d{1,20}$/.test(run_id))) {
         return res.status(400).json({
             success: false,
             error: 'job_id or run_id query parameter required'

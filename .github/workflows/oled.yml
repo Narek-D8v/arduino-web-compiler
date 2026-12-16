@@ -94,9 +94,12 @@ jobs:
           git config --global user.email "actions@github.com"
           git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
 
-          mkdir -p oled
-          rm -f oled/*.bin oled/manifest.json oled/meta.json
+          DEVICE_ID=$(python3 -c "import json,os; print((json.loads(os.environ.get('OLED_CREDENTIALS') or '{}') or {}).get('DEVICE_ID',''))")
+          case "$DEVICE_ID" in
+            ""|*[!a-z0-9-]*) echo "Invalid DEVICE_ID: $DEVICE_ID"; exit 1 ;;
+          esac
 
+          DIST="$(mktemp -d)"
           BOARD="${OLED_BOARD:-esp32}"
           case "$BOARD" in
             esp32-s3*) CHIP="ESP32-S3"; BOOT_OFFSET="0" ;;
@@ -105,15 +108,13 @@ jobs:
           esac
 
           REPO="${{ github.repository }}"
-          BASE="https://raw.githubusercontent.com/$REPO/oled-builds"
-          ASSET_BASE="$BASE/oled"
-
+          ASSET_BASE="https://raw.githubusercontent.com/$REPO/oled-builds/oled/$DEVICE_ID"
           MERGED=$(find out -name "*.merged.bin" | head -1)
           if [ -n "$MERGED" ]; then
             echo "Using merged image: $MERGED"
-            cp "$MERGED" oled/firmware.bin
+            cp "$MERGED" "$DIST/firmware.bin"
             OLED_MERGED=1
-            PARTS="[{\"path\":\"$ASSET_BASE/firmware.bin?v=$OLED_REQUEST_ID\",\"offset\":0}]"
+            PARTS_JSON="[{\"path\":\"$ASSET_BASE/firmware.bin?v=$OLED_REQUEST_ID\",\"offset\":0}]"
           else
             echo "No merged image, publishing separate parts"
             APP=$(find out -name '*.ino.bin' | head -1)
@@ -125,47 +126,83 @@ jobs:
               echo "Missing firmware parts: app=$APP boot=$BOOT partitions=$PART boot_app0=$BOOT_APP"
               exit 1
             fi
-            cp "$APP" oled/app.bin
-            cp "$BOOT" oled/bootloader.bin
-            cp "$PART" oled/partitions.bin
-            cp "$BOOT_APP" oled/boot_app0.bin
+            cp "$APP" "$DIST/app.bin"
+            cp "$BOOT" "$DIST/bootloader.bin"
+            cp "$PART" "$DIST/partitions.bin"
+            cp "$BOOT_APP" "$DIST/boot_app0.bin"
             OLED_MERGED=0
-            PARTS="[{\"path\":\"$ASSET_BASE/bootloader.bin?v=$OLED_REQUEST_ID\",\"offset\":$BOOT_OFFSET},{\"path\":\"$ASSET_BASE/partitions.bin?v=$OLED_REQUEST_ID\",\"offset\":32768},{\"path\":\"$ASSET_BASE/boot_app0.bin?v=$OLED_REQUEST_ID\",\"offset\":57344},{\"path\":\"$ASSET_BASE/app.bin?v=$OLED_REQUEST_ID\",\"offset\":65536}]"
+            PARTS_JSON="[{\"path\":\"$ASSET_BASE/bootloader.bin?v=$OLED_REQUEST_ID\",\"offset\":$BOOT_OFFSET},{\"path\":\"$ASSET_BASE/partitions.bin?v=$OLED_REQUEST_ID\",\"offset\":32768},{\"path\":\"$ASSET_BASE/boot_app0.bin?v=$OLED_REQUEST_ID\",\"offset\":57344},{\"path\":\"$ASSET_BASE/app.bin?v=$OLED_REQUEST_ID\",\"offset\":65536}]"
           fi
-          export OLED_MERGED
+          export OLED_MERGED CHIP BOOT_OFFSET ASSET_BASE PARTS_JSON DEVICE_ID
 
-          cat > oled/manifest.json <<EOF
-          {
-            "name": "OLED Control",
-            "version": "$OLED_REQUEST_ID",
-            "builds": [
-              {
-                "chipFamily": "$CHIP",
-                "parts": $PARTS
-              }
-            ]
-          }
-          EOF
-
-          python3 <<'PY'
+          python3 - "$DIST" <<'PY'
+          import datetime
           import json
           import os
+          import sys
 
-          data = json.loads(os.environ.get("OLED_CREDENTIALS") or "{}") or {}
+          dist = sys.argv[1]
+          parts = json.loads(os.environ["PARTS_JSON"])
+          manifest = {
+              "name": "OLED Control",
+              "version": os.environ.get("OLED_REQUEST_ID", ""),
+              "builds": [{"chipFamily": os.environ["CHIP"], "parts": parts}],
+          }
+          with open(os.path.join(dist, "manifest.json"), "w", encoding="utf-8") as handle:
+              json.dump(manifest, handle, indent=2)
+
+          creds = json.loads(os.environ.get("OLED_CREDENTIALS") or "{}") or {}
           meta = {
               "request_id": os.environ.get("OLED_REQUEST_ID", ""),
-              "device_id": data.get("DEVICE_ID", ""),
+              "device_id": os.environ.get("DEVICE_ID", ""),
               "board": os.environ.get("OLED_BOARD", "esp32"),
-              "display": data.get("OLED_DISPLAY", ""),
+              "display": creds.get("OLED_DISPLAY", ""),
               "merged": os.environ.get("OLED_MERGED", "0") == "1",
-              "time": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+              "time": datetime.datetime.utcnow().isoformat() + "Z",
           }
-          with open("oled/meta.json", "w", encoding="utf-8", newline="\n") as handle:
+          with open(os.path.join(dist, "meta.json"), "w", encoding="utf-8") as handle:
               json.dump(meta, handle, indent=2)
           PY
 
-          git checkout -B oled-builds
-          git add oled
-          git commit -m "OLED firmware: $OLED_REQUEST_ID"
-          git push origin oled-builds --force
-          echo "Firmware published to the oled-builds branch"
+          ls -la "$DIST"
+
+          PUBLISHED=0
+          for ATTEMPT in 1 2 3 4; do
+            git fetch origin oled-builds >/dev/null 2>&1 || true
+            if git rev-parse --verify -q origin/oled-builds >/dev/null 2>&1; then
+              git checkout -B oled-builds origin/oled-builds
+              git reset --hard origin/oled-builds
+            else
+              git checkout -B oled-builds
+            fi
+
+            # Each device has its own folder, so two devices do not overwrite each other.
+            rm -rf "oled/$DEVICE_ID"
+            mkdir -p "oled/$DEVICE_ID"
+            cp "$DIST"/* "oled/$DEVICE_ID/"
+
+            # Keep a copy at oled/ for older pages that still point there.
+            rm -f oled/*.bin oled/manifest.json oled/meta.json
+            cp "$DIST"/* oled/
+
+            git add oled
+            if git diff --cached --quiet; then
+              echo "No changes to commit"
+              PUBLISHED=1
+              break
+            fi
+
+            git commit -m "OLED firmware: $OLED_REQUEST_ID ($DEVICE_ID)" >/dev/null
+            if git push origin oled-builds; then
+              echo "Firmware published to the oled-builds branch (oled/$DEVICE_ID)"
+              PUBLISHED=1
+              break
+            fi
+            echo "Push rejected (attempt $ATTEMPT), retrying..."
+            sleep $((ATTEMPT * 3))
+          done
+
+          if [ "$PUBLISHED" != "1" ]; then
+            echo "Could not publish firmware"
+            exit 1
+          fi

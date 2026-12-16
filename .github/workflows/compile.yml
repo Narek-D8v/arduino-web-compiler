@@ -412,51 +412,50 @@ jobs:
           git config --global user.email "actions@github.com"
           git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
 
-          git fetch origin builds || true
-          git checkout -B builds
-
-          rm -f firmware.hex firmware.bin merged-firmware.bin bootloader.bin partitions.bin boot_app0.bin manifest.json
-
           BOARD="${{ github.event.client_payload.board }}"
+          REQUEST_ID="${{ github.event.client_payload.request_id }}"
+          TIMESTAMP="${{ github.event.client_payload.timestamp }}"
+          REPO="${{ github.repository }}"
+          if [ -z "$REQUEST_ID" ]; then
+            REQUEST_ID="build-$(date +%s000)-manual"
+          fi
+          DIST="$(mktemp -d)"
 
           if [[ "$BOARD" == esp32* ]]; then
             echo "=== ESP32 build artifacts ==="
             ls -la out/
 
-            cp out/build_sketch.ino.bin firmware.bin && echo "firmware.bin"
-
+            cp out/build_sketch.ino.bin "$DIST/firmware.bin"
             MERGED_BIN=$(find out/ -name "*.merged.bin" | head -1)
-            if [ -n "$MERGED_BIN" ]; then
-              cp "$MERGED_BIN" merged-firmware.bin && echo "merged-firmware.bin"
-            fi
+            [ -n "$MERGED_BIN" ] && cp "$MERGED_BIN" "$DIST/merged-firmware.bin"
 
             BOOTLOADER=$(find ~/.arduino15/packages/esp32 -path "*/boot_image/bootloader_dio_40m.bin" | head -1)
             if [ -z "$BOOTLOADER" ]; then
               BOOTLOADER=$(find ~/.arduino15/packages/esp32 -name "bootloader_dio_40m.bin" | head -1)
             fi
-            [ -n "$BOOTLOADER" ] && cp "$BOOTLOADER" bootloader.bin && echo "bootloader.bin"
+            [ -n "$BOOTLOADER" ] && cp "$BOOTLOADER" "$DIST/bootloader.bin"
 
             PART_OUT=$(find out/ -name "*partition*.bin" -o -name "partitions.bin" | head -1)
             if [ -n "$PART_OUT" ]; then
-              cp "$PART_OUT" partitions.bin && echo "partitions.bin from out"
+              cp "$PART_OUT" "$DIST/partitions.bin"
             else
               PARTITIONS=$(find ~/.arduino15/packages/esp32 -path "*/partitions/default.bin" | head -1)
               if [ -z "$PARTITIONS" ]; then
                 PARTITIONS=$(find ~/.arduino15/packages/esp32 -name "default.bin" | head -1)
               fi
-              [ -n "$PARTITIONS" ] && cp "$PARTITIONS" partitions.bin && echo "partitions.bin"
+              [ -n "$PARTITIONS" ] && cp "$PARTITIONS" "$DIST/partitions.bin"
             fi
 
             BOOT_APP=$(find ~/.arduino15/packages/esp32 -name "boot_app0.bin" | head -1)
-            [ -n "$BOOT_APP" ] && cp "$BOOT_APP" boot_app0.bin && echo "boot_app0.bin"
+            [ -n "$BOOT_APP" ] && cp "$BOOT_APP" "$DIST/boot_app0.bin"
 
-            if [ ! -f bootloader.bin ]; then
+            if [ ! -f "$DIST/bootloader.bin" ]; then
               BOOT_OUT=$(find out/ -name "*bootloader*" | head -1)
-              [ -n "$BOOT_OUT" ] && cp "$BOOT_OUT" bootloader.bin && echo "bootloader.bin from out"
+              [ -n "$BOOT_OUT" ] && cp "$BOOT_OUT" "$DIST/bootloader.bin"
             fi
-            if [ ! -f partitions.bin ]; then
+            if [ ! -f "$DIST/partitions.bin" ]; then
               PART_OUT=$(find out/ -name "*partition*" | head -1)
-              [ -n "$PART_OUT" ] && cp "$PART_OUT" partitions.bin && echo "partitions.bin from out"
+              [ -n "$PART_OUT" ] && cp "$PART_OUT" "$DIST/partitions.bin"
             fi
 
             CHIP_FAMILY="ESP32"
@@ -472,61 +471,106 @@ jobs:
                 ;;
             esac
 
-            if [ -f merged-firmware.bin ]; then
-              cat > manifest.json <<EOF
-          {
-            "name": "Arduino Web Compiler",
-            "version": "${{ github.event.client_payload.timestamp }}",
-            "builds": [
-              {
-                "chipFamily": "$CHIP_FAMILY",
-                "parts": [
-                  { "path": "merged-firmware.bin", "offset": 0 }
-                ]
-              }
-            ]
-          }
-          EOF
-            else
-              cat > manifest.json <<EOF
-          {
-            "name": "Arduino Web Compiler",
-            "version": "${{ github.event.client_payload.timestamp }}",
-            "builds": [
-              {
-                "chipFamily": "$CHIP_FAMILY",
-                "parts": [
-                  { "path": "bootloader.bin", "offset": $BOOTLOADER_OFFSET },
-                  { "path": "partitions.bin", "offset": 32768 },
-                  { "path": "boot_app0.bin", "offset": 57344 },
-                  { "path": "firmware.bin", "offset": 65536 }
-                ]
-              }
-            ]
-          }
-          EOF
-            fi
+            HISTORY_BASE="https://raw.githubusercontent.com/$REPO/builds/history/$REQUEST_ID"
 
-            echo "=== Final artifacts ==="
-            ls -la *.bin manifest.json 2>/dev/null || true
-            cat manifest.json
+            python3 - "$DIST" "$CHIP_FAMILY" "$BOOTLOADER_OFFSET" "$HISTORY_BASE" "$TIMESTAMP" <<'PY'
+          import json
+          import os
+          import sys
 
-            [ -f firmware.bin ] && git add firmware.bin
-            [ -f merged-firmware.bin ] && git add merged-firmware.bin
-            [ -f bootloader.bin ] && git add bootloader.bin
-            [ -f partitions.bin ] && git add partitions.bin
-            [ -f boot_app0.bin ] && git add boot_app0.bin
-            [ -f manifest.json ] && git add manifest.json
+          dist, chip, boot_offset, base, version = sys.argv[1:6]
+          if os.path.exists(os.path.join(dist, "merged-firmware.bin")):
+              parts = [{"path": base + "/merged-firmware.bin", "offset": 0}]
+          else:
+              parts = [
+                  {"path": base + "/bootloader.bin", "offset": int(boot_offset)},
+                  {"path": base + "/partitions.bin", "offset": 32768},
+                  {"path": base + "/boot_app0.bin", "offset": 57344},
+                  {"path": base + "/firmware.bin", "offset": 65536},
+              ]
+
+          manifest = {
+              "name": "Arduino Web Compiler",
+              "version": version,
+              "builds": [{"chipFamily": chip, "parts": parts}],
+          }
+          with open(os.path.join(dist, "manifest.json"), "w", encoding="utf-8") as handle:
+              json.dump(manifest, handle, indent=2)
+
+          latest_parts = [dict(item, path=os.path.basename(item["path"])) for item in parts]
+          latest = {
+              "name": "Arduino Web Compiler",
+              "version": version,
+              "builds": [{"chipFamily": chip, "parts": latest_parts}],
+          }
+          with open(os.path.join(dist, "manifest.latest.json"), "w", encoding="utf-8") as handle:
+              json.dump(latest, handle, indent=2)
+          PY
           else
-            cp out/build_sketch.ino.hex firmware.hex && echo "firmware.hex"
-            [ -f firmware.hex ] && git add firmware.hex
+            cp out/build_sketch.ino.hex "$DIST/firmware.hex"
+            echo "firmware.hex"
           fi
 
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          echo "=== Prepared artifacts ==="
+          ls -la "$DIST"
 
-          git commit -m "Build: ${{ github.event.client_payload.board }} @ ${{ github.event.client_payload.timestamp }}"
-          git push origin builds --force
-          echo "Artifacts pushed to builds branch"
+          PUBLISHED=0
+          for ATTEMPT in 1 2 3 4; do
+            git fetch origin builds >/dev/null 2>&1 || true
+            if git rev-parse --verify -q origin/builds >/dev/null 2>&1; then
+              git checkout -B builds origin/builds
+              git reset --hard origin/builds
+            else
+              git checkout -B builds
+            fi
+
+            rm -f firmware.hex firmware.bin merged-firmware.bin bootloader.bin partitions.bin boot_app0.bin manifest.json
+            rm -rf "history/$REQUEST_ID"
+            mkdir -p "history/$REQUEST_ID"
+            cp "$DIST"/* "history/$REQUEST_ID/"
+
+            for ARTIFACT in "$DIST"/*; do
+              NAME=$(basename "$ARTIFACT")
+              if [ "$NAME" = "manifest.latest.json" ]; then
+                cp "$ARTIFACT" manifest.json
+              elif [ "$NAME" != "manifest.json" ]; then
+                cp "$ARTIFACT" "$NAME"
+              fi
+            done
+
+            # Keep only the newest 30 per-request artifact folders.
+            if [ -d history ]; then
+              ls -1 history \
+                | sed -E 's/^build-([0-9]+)-.*/\1 &/' \
+                | sort -n \
+                | head -n -30 \
+                | cut -d' ' -f2- \
+                | while IFS= read -r OLD_BUILD; do
+                    [ -n "$OLD_BUILD" ] && rm -rf "history/$OLD_BUILD"
+                  done
+            fi
+
+            git add firmware.hex firmware.bin merged-firmware.bin bootloader.bin partitions.bin boot_app0.bin manifest.json history 2>/dev/null || true
+            if git diff --cached --quiet; then
+              echo "No changes to commit"
+              PUBLISHED=1
+              break
+            fi
+
+            git commit -m "Build: $BOARD @ $TIMESTAMP ($REQUEST_ID)" >/dev/null
+            if git push origin builds; then
+              echo "Artifacts pushed to builds branch (history/$REQUEST_ID)"
+              PUBLISHED=1
+              break
+            fi
+            echo "Push rejected (attempt $ATTEMPT), retrying..."
+            sleep $((ATTEMPT * 3))
+          done
+
+          if [ "$PUBLISHED" != "1" ]; then
+            echo "Could not push build artifacts"
+            exit 1
+          fi
 
       - name: Cleanup Compile Request
         if: always()
@@ -549,23 +593,21 @@ jobs:
             echo "Request file already removed"
           fi
 
-          # Keep only the newest compile requests so the folder cannot grow without limit.
-          KEEP_REQUESTS=50
-          if [ -d .compile-requests ]; then
-            find .compile-requests -maxdepth 1 -type f -name 'build-*.json' -printf '%f\n' \
-              | sed -E 's/^build-([0-9]+)-.*/\1 &/' \
-              | sort -n \
-              | head -n "-$KEEP_REQUESTS" \
-              | cut -d' ' -f2- \
-              | while IFS= read -r OLD_REQUEST; do
-                  [ -n "$OLD_REQUEST" ] && git rm -q ".compile-requests/$OLD_REQUEST"
-                done
-          fi
-
+          # Only remove this request. Stale requests above the keep limit are
+          # pruned by /api/compile, which knows not to delete fresh pending ones.
           if git diff --cached --quiet; then
             echo "Nothing to clean up"
             exit 0
           fi
 
           git commit -m "Cleanup compile request"
-          git push origin main || echo "Push failed, cleanup will retry on the next build"
+          for ATTEMPT in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main || git rebase --abort || true
+            if git push origin main; then
+              echo "Compile request removed"
+              exit 0
+            fi
+            sleep $((ATTEMPT * 3))
+          done
+          echo "Push failed, cleanup will retry on the next build"

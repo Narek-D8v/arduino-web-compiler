@@ -1,18 +1,14 @@
 // Vercel Serverless Function for counting unique website visitors.
 
+const { setCors, isSameOrigin, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const REPO_BRANCH = process.env.GITHUB_BRANCH || 'main';
+// Stats live on a separate branch so they never conflict with code and build commits.
+const STATS_BRANCH = process.env.STATS_BRANCH || 'site-stats';
 const STATS_PATH = '.visitor-stats.json';
-
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
-    res.setHeader(
-        'Access-Control-Allow-Headers',
-        'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-    );
-}
+const MAX_DEVICES = 50000;
 
 function githubHeaders() {
     const githubToken = process.env.MY_GITHUB_TOKEN;
@@ -44,8 +40,29 @@ function getVisitorKey(req) {
     return crypto.createHash('sha256').update(raw).digest('hex').slice(0, 32);
 }
 
+async function ensureStatsBranch(headers) {
+    const apiBase = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}`;
+    const branchUrl = `${apiBase}/git/ref/heads/${encodeURIComponent(STATS_BRANCH)}`;
+    const existing = await fetch(branchUrl, { headers });
+    if (existing.ok) return true;
+    if (existing.status !== 404 && existing.status !== 409) return false;
+
+    const baseRef = await fetch(`${apiBase}/git/ref/heads/${encodeURIComponent(REPO_BRANCH)}`, { headers });
+    if (!baseRef.ok) return false;
+    const base = await baseRef.json();
+    const sha = base.object && base.object.sha;
+    if (!sha) return false;
+
+    const created = await fetch(`${apiBase}/git/refs`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ ref: `refs/heads/${STATS_BRANCH}`, sha })
+    });
+    return created.ok || created.status === 422;
+}
+
 async function readStats() {
-    const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${STATS_PATH}?ref=${encodeURIComponent(REPO_BRANCH)}`;
+    const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents/${STATS_PATH}?ref=${encodeURIComponent(STATS_BRANCH)}`;
     const response = await fetch(url, { headers: githubHeaders() });
 
     if (response.status === 404) {
@@ -69,7 +86,7 @@ async function readStats() {
     }
 
     const devices = Array.isArray(parsed.devices)
-        ? parsed.devices.filter(item => typeof item === 'string').slice(-100000)
+        ? parsed.devices.filter(item => typeof item === 'string').slice(-MAX_DEVICES)
         : [];
 
     return {
@@ -87,15 +104,23 @@ async function writeStats(sha, data) {
     const body = {
         message: 'Update visitor stats',
         content,
-        branch: REPO_BRANCH
+        branch: STATS_BRANCH
     };
     if (sha) body.sha = sha;
 
-    const response = await fetch(url, {
+    let response = await fetch(url, {
         method: 'PUT',
         headers: githubHeaders(),
         body: JSON.stringify(body)
     });
+
+    if (response.status === 422 && await ensureStatsBranch(githubHeaders())) {
+        response = await fetch(url, {
+            method: 'PUT',
+            headers: githubHeaders(),
+            body: JSON.stringify(body)
+        });
+    }
 
     if (!response.ok) {
         const details = await response.text();
@@ -110,12 +135,14 @@ async function writeStats(sha, data) {
 }
 
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'GET,POST,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
         return;
     }
+
+    if (!rateLimit(req, res, { name: 'visits', windowMs: 60 * 1000, max: 30 })) return;
 
     try {
         if (req.method === 'GET') {
@@ -132,6 +159,10 @@ module.exports = async (req, res) => {
                 success: false,
                 error: 'Method not allowed. Use GET or POST.'
             });
+        }
+
+        if (!isSameOrigin(req)) {
+            return res.status(403).json({ success: false, error: 'Request origin is not allowed' });
         }
 
         const deviceId = getVisitorKey(req);
@@ -153,7 +184,7 @@ module.exports = async (req, res) => {
             const devices = data.devices.slice();
             let changed = false;
 
-            if (!devices.includes(deviceId)) {
+            if (!devices.includes(deviceId) && devices.length < MAX_DEVICES) {
                 devices.push(deviceId);
                 changed = true;
             }

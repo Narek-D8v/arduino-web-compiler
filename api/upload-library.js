@@ -1,18 +1,11 @@
+const { setCors, isSameOrigin, rateLimit } = require('../lib/security');
+
 const REPO_OWNER = process.env.GITHUB_OWNER || 'Narek-D8v';
 const REPO_NAME = process.env.GITHUB_REPO || 'arduino-web-compiler';
 const REPO_BRANCH = process.env.GITHUB_BRANCH || 'main';
 const MAX_ZIP_BYTES = 12 * 1024 * 1024;
 const MAX_LIBRARIES = 60;
 const MAX_LIBRARY_BYTES = 40 * 1024 * 1024;
-
-function setCors(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
-    res.setHeader(
-        'Access-Control-Allow-Headers',
-        'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-    );
-}
 
 function cleanZipName(filename) {
     const clean = String(filename || '')
@@ -39,7 +32,7 @@ async function listLibraries(headers) {
 }
 
 module.exports = async (req, res) => {
-    setCors(res);
+    setCors(req, res, 'POST,OPTIONS');
 
     if (req.method === 'OPTIONS') {
         res.status(200).end();
@@ -49,6 +42,12 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).json({ success: false, error: 'Method not allowed. Use POST.' });
     }
+
+    if (!isSameOrigin(req)) {
+        return res.status(403).json({ success: false, error: 'Request origin is not allowed' });
+    }
+
+    if (!rateLimit(req, res, { name: 'upload-library', windowMs: 60 * 60 * 1000, max: 10 })) return;
 
     try {
         const { filename, content } = req.body || {};

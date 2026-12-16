@@ -10,19 +10,15 @@
 // Метод: GET
 // Ответ: application/gzip  (~4 MB, кэшируется браузером/CDN на 24 часа)
 
+const { setCors, rateLimit } = require('../lib/security');
+
 const UPSTREAM_URL =
   'https://downloads.arduino.cc/libraries/library_index.json.gz';
 
 const CACHE_TTL = 86400;
 
-function setCors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-}
-
 module.exports = async (req, res) => {
-  setCors(res);
+  setCors(req, res, 'GET,OPTIONS');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -31,6 +27,8 @@ module.exports = async (req, res) => {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Use GET' });
   }
+
+  if (!rateLimit(req, res, { name: 'lib-index', windowMs: 60 * 1000, max: 30 })) return;
 
   try {
     const upstream = await fetch(UPSTREAM_URL);
@@ -41,15 +39,10 @@ module.exports = async (req, res) => {
 
     const buffer = Buffer.from(await upstream.arrayBuffer());
 
-    res.setHeader(
-      'Content-Type',
-      'application/json; charset=utf-8'
-    );
-
-    res.setHeader(
-      'Content-Encoding',
-      'gzip'
-    );
+    // Send the gzip bytes as-is without a Content-Encoding header.
+    // The browser decompresses them with DecompressionStream, so a reverse
+    // proxy cannot compress the body a second time.
+    res.setHeader('Content-Type', 'application/gzip');
 
     res.setHeader(
       'Cache-Control',

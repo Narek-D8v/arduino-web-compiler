@@ -2986,13 +2986,15 @@ function watchBuild(data, button) {
   const started = Date.now();
   let lastStatus = null;
 
-  const metaCandidates = [data.meta_url];
-  // Backward compat: older API returned URLs without /oled/ prefix.
-  if (data.meta_url && data.meta_url.includes('/oled-builds/meta.json')) {
-    metaCandidates.push(data.meta_url.replace('/oled-builds/meta.json', '/oled-builds/oled/meta.json'));
-  }
-  if (data.meta_url && data.meta_url.includes('/oled-builds/oled/meta.json')) {
-    metaCandidates.push(data.meta_url.replace('/oled-builds/oled/meta.json', '/oled-builds/meta.json'));
+  const metaCandidates = [];
+  if (data.meta_url) {
+    metaCandidates.push(data.meta_url);
+    // Backward compat: older layouts stored meta.json at /oled-builds/oled/ or /oled-builds/.
+    const legacyOled = data.meta_url.replace(/\/oled\/[a-z0-9-]+\/meta\.json$/, '/oled/meta.json');
+    if (legacyOled !== data.meta_url) {
+      metaCandidates.push(legacyOled);
+      metaCandidates.push(legacyOled.replace('/oled/meta.json', '/meta.json'));
+    }
   }
 
   const tryFetchMeta = async () => {

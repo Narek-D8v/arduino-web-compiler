@@ -86,15 +86,24 @@ Build Progress panel / Problems panel
 ```text
 .
 ├── index.html                  # Main web app (all UI, logic, styles)
+├── oled.html                   # OLED Studio page
 ├── api/
 │   ├── compile.js              # Vercel API for triggering compile
 │   ├── status.js               # Vercel API for reading Actions progress
 │   ├── cancel.js               # Vercel API for cancelling a running build
 │   ├── logs.js                 # Vercel API for fetching build logs
-│   └── upload-library.js       # Vercel API for uploading ZIP libraries
+│   ├── lib-index.js            # Proxy for the Arduino Library Registry
+│   ├── upload-library.js       # Vercel API for uploading ZIP libraries
+│   ├── oled-build.js           # Vercel API for building OLED firmware
+│   └── visits.js               # Visitor counter (stats live on `site-stats` branch)
+├── lib/
+│   └── security.js             # Shared CORS, origin check and rate limit helpers
+├── firmware/oled/oled.ino      # OLED device firmware
 ├── .github/workflows/
-│   └── compile.yml             # Arduino / ESP32 compile workflow
+│   ├── compile.yml             # Arduino / ESP32 compile workflow
+│   └── oled.yml                # OLED firmware build workflow
 ├── libraries/                  # Custom ZIP libraries used by GitHub Actions
+├── sw.js                       # Service worker (PWA cache)
 └── site.webmanifest
 ```
 
@@ -102,10 +111,21 @@ Build Progress panel / Problems panel
 
 Two folders grow when people use the site. Both now have hard limits:
 
-- `.compile-requests/` keeps the **newest 50** request files. The compile workflow removes the request file after each build and deletes the older ones in the same commit. `/api/compile` refuses new builds while **200** requests are pending.
+- `.compile-requests/` keeps the **newest 50** request files, and only requests older than **1 hour** above that limit are removed (fresh queued requests are never deleted). The compile workflow removes only its own request file after each build. `/api/compile` refuses new builds while **200** requests are pending.
+- `builds/` keeps the **newest 30** per-request folders under `history/` plus the latest files at the branch root.
+- `oled-builds/` stores firmware per device under `oled/<device id>/`.
 - `libraries/` stops at **60 ZIP files** or **40 MB** in total. `/api/upload-library` returns `413` after that.
+- `.visitor-stats.json` lives on the separate `site-stats` branch and stops adding devices after **50 000**.
 
 `cleanup-storage.sh` cleans a local copy: it keeps the newest 50 requests and removes duplicate ZIP files (`bash cleanup-storage.sh`).
+
+## API Security
+
+- All API endpoints set **no** cross-origin CORS header by default. Set the `ALLOWED_ORIGIN` environment variable (for example `https://your-site.vercel.app`) only if a different origin must call the API.
+- Endpoints that change state or start builds (`compile`, `cancel`, `upload-library`, `oled-build`, `visits` POST) accept requests only from the site's own origin.
+- Every endpoint has an in-memory rate limit per IP address. `compile` and `oled-build` allow 10 requests per 10 minutes, `upload-library` 10 per hour, `cancel` 20 per 10 minutes.
+- Rate limits are per serverless instance. For hard limits, add a firewall rule in Vercel as well.
+- Wi-Fi secrets are kept in `sessionStorage` (current tab only) and are never written to `localStorage`.
 
 ## OLED Studio
 
@@ -129,7 +149,7 @@ Every frame you see is converted to a 128×64 (or 128×32) 1-bit image and sent 
 How it works:
 
 1. The page calls `/api/oled-build` from the Device setup drawer with the device ID, board, display and broker host. No Wi-Fi data is sent. The API starts the `oled_build` GitHub Actions event.
-2. `.github/workflows/oled.yml` writes `firmware/oled/credentials.h`, compiles `firmware/oled/oled.ino`, and pushes the binary and manifest to the `oled-builds` branch.
+2. `.github/workflows/oled.yml` writes `firmware/oled/credentials.h`, compiles `firmware/oled/oled.ino`, and pushes the binary and manifest to `oled-builds/oled/<device id>/` on the `oled-builds` branch.
 3. The page waits for `meta.json` and gives the manifest to the flash button.
 4. After boot the ESP32 connects to an MQTT broker and listens on `oled/<device id>/cmd`. The page publishes commands and subscribes to `oled/<device id>/status`.
 
@@ -208,12 +228,12 @@ When the user clicks **Compile**:
 
 1. The browser sends the main sketch and attached files to `/api/compile`.
 2. `api/compile.js` sanitises file names.
-3. The API writes a temporary `.compile-requests/request-*.json` file to the repository.
+3. The API writes a temporary `.compile-requests/build-*.json` file to the repository.
 4. The API triggers GitHub Actions with `repository_dispatch` and returns `request_id`.
 5. `.github/workflows/compile.yml` reads the temporary project file.
 6. The workflow writes `build_sketch/build_sketch.ino` plus all attached files.
 7. `arduino-cli compile` builds the project.
-8. The output firmware is pushed to the `builds` branch.
+8. The output firmware is pushed to the `builds` branch: the latest files at the root and a full copy in `history/<request_id>/`. The page uses the `history/<request_id>/` copy of its own build, so another parallel build cannot replace the firmware it flashes.
 9. The workflow removes the temporary compile request file.
 
 The browser polls `/api/status?request_id=<id>` and displays the GitHub Actions run status, job steps, result, and an **Open Actions** link. On failure, `/api/logs?run_id=<id>` is called to parse errors and populate the **Problems** panel with Monaco markers.
@@ -462,10 +482,30 @@ If Arduino CLI produces a merged binary, the workflow also publishes:
 merged-firmware.bin
 ```
 
-The ESP32 flash button loads:
+Each build is also stored in its own folder:
+
+```text
+builds/history/<request_id>/...  (same files, manifest with full URLs)
+```
+
+The flash button loads the manifest of its own build:
+
+```text
+https://raw.githubusercontent.com/<user>/<repo>/builds/history/<request_id>/manifest.json
+```
+
+The branch root still holds the latest build:
 
 ```text
 https://raw.githubusercontent.com/<user>/<repo>/builds/manifest.json
+```
+
+OLED firmware is stored per device:
+
+```text
+oled-builds/oled/<device_id>/manifest.json
+oled-builds/oled/<device_id>/firmware.bin
+oled-builds/oled/<device_id>/meta.json
 ```
 
 ## Browser Requirements
