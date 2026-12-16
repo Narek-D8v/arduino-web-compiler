@@ -1,4 +1,4 @@
-# Fluxa
+# Kestrel
 
 Browser-based Arduino IDE with remote compilation through Vercel Serverless Functions and GitHub Actions.
 
