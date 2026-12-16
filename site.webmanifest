@@ -1,6 +1,6 @@
 {
-  "name": "Arduino Cloud IDE",
-  "short_name": "Arduino IDE",
+  "name": "Fluxa",
+  "short_name": "Fluxa",
   "description": "Browser IDE for Arduino and ESP32 with remote compile, flashing, serial monitor, Wokwi export, and Smart Wi-Fi.",
   "start_url": "/",
   "scope": "/",
@@ -27,7 +27,7 @@
     {
       "name": "Open IDE",
       "url": "/",
-      "description": "Open the Arduino Cloud IDE"
+      "description": "Open Fluxa"
     }
   ]
 }
