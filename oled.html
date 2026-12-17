@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OLED Studio — Kestrel</title>
-<meta name="theme-color" content="#0c0e15">
+<meta name="theme-color" content="#0d1117">
 <link rel="icon" href="/favicon.ico">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>
@@ -285,36 +285,36 @@ svg.bg path{fill:var(--c);stroke:var(--cd);stroke-width:1}
 
 /* ══════════ Kestrel Theme ══════════ */
 :root{
-  --bg0:#07080c;--bg1:#0c0e15;--bg2:#141824;--bg3:#1d2333;
-  --border:#2a3245;--green:#ffb020;--blue:#38bdf8;--red:#ff4d5a;--amber:#ff8a00;--violet:#8b5cf6;
-  --text:#eef2f7;--muted:#7d879b;
-  --kgrad:linear-gradient(135deg,#ffd166 0%,#ff9f1c 48%,#ff6b2c 100%);
+  --bg0:#07090f;--bg1:#0d1117;--bg2:#161b27;--bg3:#1e2535;
+  --border:#252d3d;--green:#00e676;--blue:#2196f3;--red:#f44336;--amber:#ff9800;--violet:#7c3aed;
+  --text:#e2e8f0;--muted:#64748b;
+  --kgrad:linear-gradient(135deg,#00e676 0%,#00c98a 48%,#2196f3 100%);
 }
-body{background:radial-gradient(1000px 500px at 90% -10%,rgba(255,159,28,.10),transparent 62%),radial-gradient(800px 500px at 0% 110%,rgba(56,189,248,.08),transparent 60%),var(--bg0)}
-input,select,textarea{background:#10131c;border-radius:4px}
-input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(255,176,32,.15)}
-#topbar{background:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px),linear-gradient(180deg,#12151f,#0b0d14);border-bottom:1px solid rgba(255,176,32,.38);box-shadow:0 10px 30px rgba(0,0,0,.35);padding:9px 14px}
+body{background:radial-gradient(1000px 500px at 90% -10%,rgba(0,230,118,.10),transparent 62%),radial-gradient(800px 500px at 0% 110%,rgba(33,150,243,.08),transparent 60%),var(--bg0)}
+input,select,textarea{background:#161b27;border-radius:4px}
+input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 2px rgba(0,230,118,.15)}
+#topbar{background:repeating-linear-gradient(115deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px),linear-gradient(180deg,#0d1117,#0a0d13);border-bottom:1px solid rgba(0,230,118,.38);box-shadow:0 10px 30px rgba(0,0,0,.35);padding:9px 14px}
 .brand{display:inline-flex;align-items:center;gap:8px;margin-right:6px}
-.brand-mark{width:24px;height:24px;flex:none;filter:drop-shadow(0 0 7px rgba(255,159,28,.55))}
-.brand-word{font-family:'Space Grotesk','Inter',sans-serif;font-weight:700;font-size:17px;letter-spacing:.16em;line-height:1;text-transform:uppercase;background:linear-gradient(90deg,#fff 0%,#ffd166 42%,#ff9f1c 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-.brand-sub{font-size:10px;font-weight:700;letter-spacing:.14em;color:#1a0f00;background:var(--kgrad);padding:3px 6px;border-radius:3px}
-.sep{background:linear-gradient(180deg,transparent,rgba(255,176,32,.45),transparent);height:26px}
-.btn{border-radius:4px;background:#171c29;border:1px solid var(--border)}
-.btn:hover:not(:disabled){border-color:rgba(255,176,32,.55);color:#ffd166}
-.btn.primary{background:linear-gradient(135deg,#7dd3fc,#38bdf8 55%,#0ea5e9);border:none;color:#04121c;font-weight:700}
-.btn.green{background:var(--kgrad);border:none;color:#1a0f00;font-weight:700}
-.btn.primary:hover:not(:disabled){box-shadow:0 4px 16px rgba(56,189,248,.35)}
-.btn.green:hover:not(:disabled){box-shadow:0 4px 16px rgba(255,140,0,.4)}
-.panel-title{display:flex;align-items:center;gap:7px;letter-spacing:.14em;color:#9aa5b8}
-.panel-title::before{content:'';width:3px;height:11px;border-radius:1px;background:var(--kgrad);box-shadow:0 0 8px rgba(255,159,28,.55)}
+.brand-mark{width:24px;height:24px;flex:none;filter:drop-shadow(0 0 7px rgba(0,230,118,.55))}
+.brand-word{font-family:'Space Grotesk','Inter',sans-serif;font-weight:700;font-size:17px;letter-spacing:.16em;line-height:1;text-transform:uppercase;background:linear-gradient(90deg,#fff 0%,#00e676 42%,#00c98a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.brand-sub{font-size:10px;font-weight:700;letter-spacing:.14em;color:#00160b;background:var(--kgrad);padding:3px 6px;border-radius:3px}
+.sep{background:linear-gradient(180deg,transparent,rgba(0,230,118,.45),transparent);height:26px}
+.btn{border-radius:4px;background:#1e2535;border:1px solid var(--border)}
+.btn:hover:not(:disabled){border-color:rgba(0,230,118,.55);color:#00e676}
+.btn.primary{background:linear-gradient(135deg,#64b5f6,#2196f3 55%,#2196f3);border:none;color:#ffffff;font-weight:700}
+.btn.green{background:var(--kgrad);border:none;color:#00160b;font-weight:700}
+.btn.primary:hover:not(:disabled){box-shadow:0 4px 16px rgba(33,150,243,.35)}
+.btn.green:hover:not(:disabled){box-shadow:0 4px 16px rgba(0,230,118,.4)}
+.panel-title{display:flex;align-items:center;gap:7px;letter-spacing:.14em;color:#64748b}
+.panel-title::before{content:'';width:3px;height:11px;border-radius:1px;background:var(--kgrad);box-shadow:0 0 8px rgba(0,230,118,.55)}
 .w-item{border-radius:4px}
-.w-item.active{background:rgba(255,176,32,.13);border-color:rgba(255,176,32,.55)}
-.w-item .eye.on{color:#ffd166}
+.w-item.active{background:rgba(0,230,118,.13);border-color:rgba(0,230,118,.55)}
+.w-item .eye.on{color:#00e676}
 .add-grid button{border-radius:4px}
-.add-grid button:hover{border-color:rgba(255,176,32,.6);color:#ffd166}
-#center{background:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/16px 16px,radial-gradient(circle at 50% 35%,#191519 0%,#08090d 70%)}
-#screen-wrap{background:#000;border:2px solid #2a2333;border-radius:10px;padding:10px;box-shadow:0 0 0 1px #0a0f18,0 18px 50px rgba(0,0,0,.65),0 0 40px rgba(255,159,28,.10)}
-.dot.on{background:var(--green);box-shadow:0 0 8px rgba(255,176,32,.8)}
+.add-grid button:hover{border-color:rgba(0,230,118,.6);color:#00e676}
+#center{background:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1px) 0 0/16px 16px,radial-gradient(circle at 50% 35%,#101624 0%,#07090f 70%)}
+#screen-wrap{background:#000;border:2px solid #1a2434;border-radius:10px;padding:10px;box-shadow:0 0 0 1px #0a0f18,0 18px 50px rgba(0,0,0,.65),0 0 40px rgba(0,230,118,.10)}
+.dot.on{background:var(--green);box-shadow:0 0 8px rgba(0,230,118,.8)}
 </style>
 </head>
 <body>
@@ -322,7 +322,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0
 <header id="topbar">
  <div id="tb-tools">
   <span class="brand" title="Kestrel OLED Studio">
-   <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="kg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset=".5" stop-color="#ff9f1c"/><stop offset="1" stop-color="#ff6b2c"/></linearGradient></defs><path fill="url(#kg2)" d="M5 31V5h5.6v8.6L22.4 5h7.4L17 18.2 30.6 31h-7.8l-7.9-8.1-4.3 3.2V31H5Z"/><path fill="#ffe08a" opacity=".85" d="M22.4 5h3.2L13 16.6 11.6 14 22.4 5Z"/></svg>
+   <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="kg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e676"/><stop offset=".5" stop-color="#00c98a"/><stop offset="1" stop-color="#2196f3"/></linearGradient></defs><path fill="url(#kg2)" d="M5 31V5h5.6v8.6L22.4 5h7.4L17 18.2 30.6 31h-7.8l-7.9-8.1-4.3 3.2V31H5Z"/><path fill="#b3ffd9" opacity=".85" d="M22.4 5h3.2L13 16.6 11.6 14 22.4 5Z"/></svg>
    <span class="brand-word">Kestrel</span><span class="brand-sub">OLED</span>
   </span>
   <input id="device-id" title="Device ID" spellcheck="false">

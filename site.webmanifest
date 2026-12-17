@@ -6,8 +6,8 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "browser"],
-  "background_color": "#0c0e15",
-  "theme_color": "#0c0e15",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
   "orientation": "any",
   "icons": [
     {
