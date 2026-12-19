@@ -1,0 +1,15 @@
+{
+  "name": "Arduino Web Compiler",
+  "version": "2026-12-19T21:09:03.086Z",
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        {
+          "path": "merged-firmware.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}
