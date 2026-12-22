@@ -1,0 +1,1 @@
+{"code":"#include <DevLab_AudioTools.h>\n\n#define MIC_WS 27\n#define MIC_SCK 14\n#define MIC_SD 22\n\n#defin SPEAKER_PIN 25\n\nAudioInfo info(16000,1,32);\n","files":[],"features":{"smartWifi":false}}
