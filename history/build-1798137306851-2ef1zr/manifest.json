@@ -1,0 +1,15 @@
+{
+  "name": "Arduino Web Compiler",
+  "version": "2026-12-24T18:35:06.290Z",
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [
+        {
+          "path": "https://raw.githubusercontent.com/Narek-D8v/arduino-web-compiler/builds/history/build-1798137306851-2ef1zr/merged-firmware.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}
