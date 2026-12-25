@@ -1,0 +1,1 @@
+{"code":"int light;\nvoid setup()\n{\nSerial.begin(9600)\n}\nvoid loop()\n{\nlight=analogRead(0)\nSerial.println(light)\ndelay(100)\n}","files":[],"features":{"smartWifi":false}}
