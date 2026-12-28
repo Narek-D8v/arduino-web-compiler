@@ -1,1 +1,0 @@
-{"code":"#include <USB.h>\n#include <USBHID.h>\n#include <USBHIDMouse.h>\n\nUSBHIDMouse mouse;\n\nvoid setup() {\n  mouse.begin();\n}\n\nvoid loop() {\n  mouse.move(10, 0);   // движение по X\n  mouse.click(MOUSE_LEFT); // клик\n  delay(10);\n}","files":[],"features":{"smartWifi":false}}
