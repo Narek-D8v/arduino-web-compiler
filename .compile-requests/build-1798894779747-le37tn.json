@@ -1,1 +1,0 @@
-{"code":"#define LED_BUILTIN 2\n\nvoid setup() {\n  pinMode(LED_BUILTIN, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED_BUILTIN, HIGH); // светодиод горит\n  delay(500);\n  digitalWrite(LED_BUILTIN, LOW);  // светодиод погас\n  delay(500);\n}\n","files":[],"features":{"smartWifi":false}}
